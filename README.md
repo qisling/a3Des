@@ -2,7 +2,13 @@
 
 Sitio del suceso en 3D y realidad virtual, con cámara forense y cadena de custodia digital.
 
-**Descargar el APK más reciente:** https://github.com/qisling/a3des/releases/download/ultima/a3Des.apk
+**App Android (APK):** https://github.com/qisling/a3des/releases/download/ultima/a3Des.apk
+**Estación de reconstrucción (PC):** https://github.com/qisling/a3des/releases/download/ultima/a3Des-estacion.zip
+
+## Flujo completo
+1. **Sitio:** Registro › *Escanear sitio 3D*. La app captura fotos con la posición exacta de ARCore y sella el paquete con huellas SHA-256.
+2. **Estación:** `reconstruir.bat paquete.zip` verifica la integridad, triangula a escala real (COLMAP) y entrena el modelo fotorrealista (Brush, Gaussian splatting).
+3. **Revisión:** Escena 3D › *Abrir escaneo* › `a3des_escena.ply`. Se recorre a pie, con giroscopio, con visor de celular o con un casco VR.
 
 ## v0.2
 - Cámara forense: cada foto o video recibe su huella SHA-256 al capturarse, con fecha, hora, GPS y equipo.
@@ -11,9 +17,16 @@ Sitio del suceso en 3D y realidad virtual, con cámara forense y cadena de custo
 - Visor 3D (glb, obj, ply) con evidencias, distancias, trayectorias, vista de testigo y VR.
 - Detección de capacidades del equipo (ARCore).
 
+## v0.4
+- Medición AR en vivo (ARCore, con profundidad si el equipo la tiene) guardada como foto con huella.
+- Escaneo 3D guiado con poses métricas e intrínsecos de cámara.
+- Visor fotorrealista de Gaussian splats (Spark): .ply, .spz, .splat, .ksplat.
+- Estación de reconstrucción COLMAP + Brush, validada con escaneo sintético (error 0,43 px, escala exacta).
+
 ## Próximas versiones
-- v0.3: medición AR en vivo (ARCore) y detección de sensor de profundidad.
-- v0.4: grabación con posiciones ARCore para reconstrucción 3D a escala.
+- Reconstrucción directamente en el teléfono (Brush corre en Android).
+- Bloqueo con huella digital y cifrado de evidencia.
+- Línea de tiempo del caso y exportación a CartiYA!.
 
 ## Recorrer la escena
 - **Recorrer:** vista orbital (girar, acercar).

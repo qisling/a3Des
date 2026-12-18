@@ -18,8 +18,10 @@ jobs:
           gradle-version: '8.7'
       - name: Compilar
         run: gradle assembleDebug --no-daemon --stacktrace
-      - name: Renombrar
-        run: cp app/build/outputs/apk/debug/app-debug.apk a3Des.apk
+      - name: Renombrar y empaquetar estación
+        run: |
+          cp app/build/outputs/apk/debug/app-debug.apk a3Des.apk
+          cd estacion && zip -r ../a3Des-estacion.zip . && cd ..
       - uses: actions/upload-artifact@v4
         with:
           name: a3Des-apk
@@ -30,7 +32,7 @@ jobs:
           tag: ultima
           name: a3Des – última versión
           body: APK de prueba generado automáticamente. Descárgalo desde el teléfono e instálalo.
-          artifacts: a3Des.apk
+          artifacts: a3Des.apk,a3Des-estacion.zip
           allowUpdates: true
           replacesArtifacts: true
           makeLatest: true

@@ -219,7 +219,7 @@ def entrenar(proj: Path, salida: Path, pasos: int) -> Path | None:
         return None
     destino = salida / "a3des_escena.ply"
     log(f"Entrenando Gaussian splatting con Brush ({pasos} pasos)…")
-    cmd = [brush, str(proj), "--total-steps", str(pasos), "--export-every", str(pasos),
+    cmd = [brush, str(proj), "--total-train-iters", str(pasos), "--export-every", str(pasos),
            "--export-path", str(salida), "--export-name", "a3des_escena.ply"]
     r = subprocess.run(cmd)
     if r.returncode != 0 or not destino.exists():
