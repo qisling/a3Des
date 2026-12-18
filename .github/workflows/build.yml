@@ -27,6 +27,7 @@ jobs:
           name: a3Des-apk
           path: a3Des.apk
       - name: Publicar en Releases (ultima)
+        if: github.ref == 'refs/heads/main'
         uses: ncipollo/release-action@v1
         with:
           tag: ultima

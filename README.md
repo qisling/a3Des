@@ -23,9 +23,15 @@ Sitio del suceso en 3D y realidad virtual, con cámara forense y cadena de custo
 - Visor fotorrealista de Gaussian splats (Spark): .ply, .spz, .splat, .ksplat.
 - Estación de reconstrucción COLMAP + Brush, validada con escaneo sintético (error 0,43 px, escala exacta).
 
+## v0.5 · Seguridad
+- Bloqueo de la app con huella, rostro o PIN del teléfono (configurable en Caso › Seguridad del equipo).
+- Cifrado en reposo AES-256-GCM con clave del Android Keystore para fichas de captura, casos y bitácoras, con migración automática de lo ya guardado. Los archivos originales no se cifran para que su SHA-256 siga verificable.
+- Opción para impedir capturas de pantalla; depuración remota apagada; respaldos de Android desactivados.
+- Corrección grave: la librería three.js no estaba incluida en el APK (la regla `build/` de .gitignore la excluía), lo que dejaba la interfaz sin funcionar.
+- Detalle técnico: [docs/seguridad.md](docs/seguridad.md).
+
 ## Próximas versiones
 - Reconstrucción directamente en el teléfono (Brush corre en Android).
-- Bloqueo con huella digital y cifrado de evidencia.
 - Línea de tiempo del caso y exportación a CartiYA!.
 
 ## Recorrer la escena

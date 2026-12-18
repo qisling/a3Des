@@ -33,7 +33,7 @@ header input{position:absolute;opacity:0;width:1px;height:1px}
 <header>
   <div>
     <h1 style="display:flex;align-items:center;gap:10px"><img src="logo.svg" alt="" width="40" height="40" style="border-radius:10px"><span class="wm">a<b>3D</b>es</span></h1>
-    <p id="sub">Sitio del suceso en 3D y VR · v0.4</p>
+    <p id="sub">Sitio del suceso en 3D y VR · v0.5</p>
   </div>
   <div class="acts">
     <div class="seg" role="tablist"><button id="vcaso" type="button" aria-pressed="false">Caso</button><button id="v3d" type="button" aria-pressed="true">Escena 3D</button><button id="vfoto" type="button" aria-pressed="false">Fotos</button><button id="vreg" type="button" aria-pressed="false">Registro</button></div>
@@ -227,6 +227,8 @@ header{padding-top:max(14px,env(safe-area-inset-top))}
 .log li{font-size:13px;border-left:3px solid var(--co);padding:4px 10px}.log li small{color:var(--mut);display:block;overflow-wrap:anywhere}
 .chips{display:flex;flex-wrap:wrap;gap:6px}.chips button[aria-pressed=true]{background:var(--co);color:#fff;border-color:var(--co)}
 .ctx{display:grid;gap:10px;background:var(--zone);border-radius:12px;padding:12px}
+.sec{display:grid;gap:8px}.sec label{display:flex;gap:10px;align-items:center;font-size:15px;min-height:44px}.sec input[type=checkbox]{width:22px;height:22px;accent-color:var(--co)}
+.sec select{font:16px Inter,sans-serif;padding:8px;border-radius:10px;border:1px solid var(--line);background:var(--zone);color:var(--ink);min-height:44px}
 .clist{display:flex;flex-wrap:wrap;gap:6px}.clist button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
 </style>
 <section id="caso" hidden>
@@ -254,6 +256,18 @@ header{padding-top:max(14px,env(safe-area-inset-top))}
     <p class="note">Genera un informe con los datos del caso, el protocolo, cada captura con su huella y su verificación, las mediciones y la bitácora completa. En el teléfono se abre el diálogo para guardar como PDF o imprimir.</p>
     <div class="bar"><button type="button" id="rep" class="ok" style="background:var(--co);color:#fff;border:0">Generar informe PDF</button></div>
     <p class="note" id="repmsg"></p>
+  </div>
+  <div class="card">
+    <h2>Seguridad del equipo <small id="secState"></small></h2>
+    <p class="note" id="secInfo">Bloqueo, cifrado y privacidad de pantalla. Disponible en la app Android.</p>
+    <div class="sec" id="secForm" hidden>
+      <label><input type="checkbox" id="sLock"> Bloquear la app con huella o PIN del teléfono</label>
+      <label>Volver a pedir al regresar después de <select id="sTime" aria-label="Tiempo antes de bloquear"><option value="0">inmediato</option><option value="60">1 minuto</option><option value="300">5 minutos</option><option value="900">15 minutos</option></select></label>
+      <label><input type="checkbox" id="sSecure"> Impedir capturas de pantalla y ocultar la vista previa en Recientes</label>
+      <label><input type="checkbox" id="sDebug"> Depuración remota por USB (solo soporte técnico; dejar apagada)</label>
+      <div class="bar"><button type="button" id="sNow">Bloquear ahora</button></div>
+    </div>
+    <p class="ver" id="secMsg" role="status"></p>
   </div>
 </section>
 
@@ -732,7 +746,7 @@ function renderCase(){
   renderProt();renderLog();updSub()}
 $('clist').addEventListener('click',e=>{const b=e.target.closest('[data-cid]');if(b)setCase(CASES.find(c=>c.id===b.dataset.cid))});
 $('cnew').addEventListener('click',()=>{const c={id:'c'+Date.now().toString(36),creado:localISO(new Date())};CASES.unshift(c);saveCases();setCase(c);
-  logEv('Caso creado','Apertura del registro digital en a3Des 0.4',c.id);$('cf_titulo')?.focus()});
+  logEv('Caso creado','Apertura del registro digital en a3Des 0.5',c.id);$('cf_titulo')?.focus()});
 $('cform').addEventListener('change',e=>{const k=e.target.id.replace('cf_','');if(!CUR)return;const old=CUR[k]||'',v=e.target.value;if(old===v)return;
   CUR[k]=v;saveCases();const l=(CF.find(x=>x[0]===k)||[])[1]||k;logEv('Datos del caso',l+': '+(old?'«'+old+'» → ':'')+'«'+v+'»');updSub();
   $('clist').querySelector(`[data-cid="${CUR.id}"]`)&&($('clist').querySelector(`[data-cid="${CUR.id}"]`).textContent=caseName(CUR))});
@@ -741,12 +755,35 @@ function renderProt(){const R=allReg().filter(r=>r.kind==='photo');
   const evs=[...new Set(R.map(r=>r.evidencia).filter(Boolean))].sort((a,b)=>(+a||0)-(+b||0)||String(a).localeCompare(b));
   $('matrix').innerHTML=evs.length?`<tr><th>Evidencia</th>${PLANOS.slice(1).map(p=>`<th>${p.replace('Detalle con testigo métrico','Testigo')}</th>`).join('')}</tr>`+evs.map(ev=>`<tr><td>N° ${esc(ev)}</td>${PLANOS.slice(1).map(p=>R.some(r=>r.evidencia===ev&&r.plano===p)?'<td class="ok">✓</td>':'<td class="no">falta</td>').join('')}</tr>`).join(''):'<tr><td class="note">Cuando asignes números de evidencia a tus fotos, aquí verás qué planos faltan para cada una.</td></tr>'}
 function renderLog(){if(!CUR){$('log').innerHTML='';$('logState').textContent='';return}const L=readLog(CUR.id);$('logState').textContent=L.length+' registros';
-  $('log').innerHTML=L.slice().reverse().slice(0,60).map(e=>`<li><b>${esc(e.action||'Registro dañado')}</b> · ${esc(fdate(e.ts))}<br>${esc(e.detail||e.corrupt||'')}<small>#${e.i} · ${esc((e.hash||'').slice(0,24))}…</small></li>`).join('')||'<p class="empty">Sin registros.</p>'}
+  $('log').innerHTML=L.slice().reverse().slice(0,60).map(e=>`<li><b>${esc(e.action||'Registro dañado')}</b> · ${esc(fdate(e.ts))}<br>${esc(e.detail||(e.cifrado?'Registro cifrado ilegible: la clave de este equipo no está disponible.':e.corrupt)||'')}<small>#${e.i} · ${esc((e.hash||'').slice(0,24))}…</small></li>`).join('')||'<p class="empty">Sin registros.</p>'}
 $('lver').addEventListener('click',async()=>{if(!CUR)return;const r=await verifyLog(CUR.id),el=$('lres');
   el.className='ver '+(r.ok?'ok':'bad');el.textContent=r.ok?`Bitácora íntegra: ${r.n} registros encadenados correctamente.`:`ALERTA: la cadena se rompe en el registro ${r.at} de ${r.n}. La bitácora fue alterada.`;
   logEv('Verificación de bitácora',r.ok?'íntegra ('+r.n+' registros)':'ROTA en registro '+r.at)});
 $('planos').innerHTML=PLANOS.map(p=>`<button type="button" role="radio" data-pl="${p}" aria-pressed="${p===PLANO}">${p}</button>`).join('');
 $('planos').addEventListener('click',e=>{const b=e.target.closest('[data-pl]');if(!b)return;PLANO=b.dataset.pl;for(const x of $('planos').children)x.setAttribute('aria-pressed',x===b)});
+// ---- seguridad ----
+let SEC=null;
+function secRead(){if(!NATIVE||!A3.secGet)return null;try{return SEC=JSON.parse(A3.secGet())}catch(e){return null}}
+function secSummary(){const s=SEC||secRead();if(!s)return'Navegador: sin protección del equipo (usar la app Android).';
+  return[s.vault?'Fichas, casos y bitácora cifrados en reposo con AES-256-GCM (clave en Android Keystore, '+s.vaultHw+')':'Cifrado en reposo NO disponible'+(s.vaultError?' ('+s.vaultError+')':''),
+    s.lock?'bloqueo con huella/PIN activo':'sin bloqueo de la app',s.secure?'capturas de pantalla bloqueadas':'capturas de pantalla permitidas',
+    'archivos originales sin cifrar para verificar su SHA-256'].join('; ')+'.'}
+function renderSec(){const s=secRead();if(!s)return;$('secForm').hidden=false;
+  $('sLock').checked=s.lock;$('sSecure').checked=s.secure;$('sDebug').checked=s.debug;
+  const t=$('sTime');t.value=String(s.timeout);if(t.value!==String(s.timeout))t.value='60';t.disabled=!s.lock;$('sNow').disabled=!s.lock;
+  $('secState').textContent=s.lock?'bloqueo activo':'sin bloqueo';
+  $('secInfo').textContent=(s.vault?'Cifrado en reposo activo (AES-256-GCM, clave '+s.vaultHw+' en el Keystore). ':'Cifrado en reposo no disponible en este equipo. ')+
+    (s.deviceSecure?(s.biometric?'Huella disponible.':'Sin huella registrada: se usará el PIN o patrón.'):'El teléfono no tiene PIN ni huella: configúralos para poder bloquear la app.')+
+    ' Las fotos, videos y escaneos se guardan sin cifrar para que su huella SHA-256 siga verificable.'}
+function secSet(o){$('secMsg').className='ver';$('secMsg').textContent='Esperando verificación…';A3.secSet(JSON.stringify(o))}
+window.a3OnSec=r=>{$('secMsg').className='ver '+(r.ok?'ok':'bad');$('secMsg').textContent=r.msg;if(r.ok)logEv('Seguridad del equipo',r.msg);renderSec()};
+function initSec(){const s=secRead();if(!s)return;renderSec();
+  if(s.migrated>0&&CUR)logEv('Cifrado en reposo',s.migrated+' archivos de metadatos migrados a AES-256-GCM (Android Keystore)');
+  $('sLock').addEventListener('change',e=>secSet({lock:e.target.checked}));
+  $('sTime').addEventListener('change',e=>secSet({timeout:+e.target.value}));
+  $('sSecure').addEventListener('change',e=>secSet({secure:e.target.checked}));
+  $('sDebug').addEventListener('change',e=>secSet({debug:e.target.checked}));
+  $('sNow').addEventListener('click',()=>A3.lockNow())}
 // ---- informe ----
 $('rep').addEventListener('click',async()=>{if(!CUR){$('repmsg').textContent='Primero crea o elige un caso.';return}
   $('repmsg').textContent='Verificando archivos y bitácora…';
@@ -765,12 +802,13 @@ $('rep').addEventListener('click',async()=>{if(!CUR){$('repmsg').textContent='Pr
   .hd{display:flex;align-items:center;gap:12px;border-bottom:3px solid #111;padding-bottom:8px}.hd img{width:46px;height:46px;border-radius:9px}.mut{color:#555;font-size:9pt}
   tr{page-break-inside:avoid}</style></head><body>
   <div class="hd"><img src="logo.svg" alt=""><div><h1><span>a</span>3D<span>es</span></h1><div>Informe de fijación digital del sitio del suceso</div></div></div>
-  <p class="mut">Generado el ${esc(fdate(localISO(now)))} · a3Des v0.4 · Algoritmo de huella: SHA-256</p>
+  <p class="mut">Generado el ${esc(fdate(localISO(now)))} · a3Des v0.5 · Algoritmo de huella: SHA-256</p>
   <h2>1. Antecedentes del caso</h2><table>${fld||'<tr><td>Sin datos registrados.</td></tr>'}</table>${CUR.notas?`<p><b>Observaciones:</b> ${esc(CUR.notas)}</p>`:''}
   <h2>2. Resumen de integridad</h2><table>
   <tr><th>Archivos capturados con a3Des</th><td>${nat} · íntegros: <span class="${okN===nat?'ok':'bad'}">${okN} de ${nat}</span></td></tr>
   <tr><th>Archivos importados</th><td>${rows.length-nat} (su huella se calculó al importarlos, no en el momento de la toma)</td></tr>
   <tr><th>Bitácora</th><td class="${lv.ok?'ok':'bad'}">${lv.ok?'Íntegra: '+lv.n+' registros encadenados':'ROTA en el registro '+lv.at+' de '+lv.n}</td></tr>
+  <tr><th>Protección del equipo</th><td>${esc(secSummary())}</td></tr>
   ${lv.ok&&lv.last?`<tr><th>Huella final de la bitácora</th><td><code>${lv.last}</code></td></tr>`:''}</table>
   <h2>3. Protocolo de fijación fotográfica</h2><table class="t"><tr>${PLANOS.map(p=>`<th>${p}</th>`).join('')}</tr><tr>${PLANOS.map(p=>`<td>${rows.filter(x=>x.r.kind==='photo'&&x.r.plano===p).length} fotos</td>`).join('')}</tr></table>
   <h2>4. Registro de capturas</h2><table class="t"><tr><th>N°</th><th>Vista</th><th>Archivo y contexto</th><th>Fecha, hora y GPS</th><th>Huella SHA-256 y estado</th></tr>
@@ -787,6 +825,7 @@ $('rep').addEventListener('click',async()=>{if(!CUR){$('repmsg').textContent='Pr
   else $('repmsg').textContent='El informe PDF se genera en la app Android.'});
 loadCases();
 if(!CUR)showView('vcaso');else updSub();
+initSec();
 renderCaps();
 
 window.claude?.hot?.snapshot?.(()=>S.sceneId==='demo'?S:{});

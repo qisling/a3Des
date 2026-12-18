@@ -84,7 +84,8 @@ class MainActivity : FragmentActivity() {
     private var internalNav = false      // se abrió cámara, AR, selector, compartir o imprimir desde la app
     private var authBusy = false
     private var migrated = 0
-    private val io = Any()               // serializa escrituras de casos y bitácoras
+    private val io = Any()
+    private val sideCache = java.util.concurrent.ConcurrentHashMap<String, Pair<Pair<Long, Long>, String>>()               // serializa escrituras de casos y bitácoras
     private var onAuthOk: (() -> Unit)? = null
     private var onAuthFail: ((String) -> Unit)? = null
     private val credLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
@@ -481,7 +482,13 @@ class MainActivity : FragmentActivity() {
         @JavascriptInterface fun list(): String {
             val arr = JSONArray()
             capDir.listFiles { f -> f.name.endsWith(".json") }?.sortedByDescending { it.name }?.forEach {
-                try { arr.put(JSONObject(Vault.readText(it))) } catch (_: Exception) { }
+                try {
+                    // caché en memoria: descifrar cada ficha en cada render sería lento con cientos de capturas
+                    val stamp = it.lastModified() to it.length()
+                    val hit = sideCache[it.name]
+                    val txt = if (hit != null && hit.first == stamp) hit.second else Vault.readText(it).also { t -> sideCache[it.name] = stamp to t }
+                    arr.put(JSONObject(txt))
+                } catch (_: Exception) { }
             }
             return arr.toString()
         }
