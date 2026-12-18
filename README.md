@@ -60,6 +60,11 @@ Sitio del suceso en 3D y realidad virtual, con cámara forense y cadena de custo
 - **Exportar datos (JSON)** (Caso › Informe): esquema `a3des-cartiya-v1` para CartiYA! u otros sistemas, con caso, integridad, evidencias, capturas, escena 3D (distancias, trayectorias con incertidumbre, testigos, anotaciones), mediciones y bitácora completa; la exportación queda en la bitácora con la huella SHA-256 del archivo.
 - Detalle: [docs/informe-pericial.md](docs/informe-pericial.md) y [docs/datos-cartiya.md](docs/datos-cartiya.md).
 
+## v0.10 · Pruebas automáticas y robustez
+- Pruebas en cada envío: unitarias de la app (huellas, cadena de bitácora, cifrado), estación con un escaneo sintético (poses, verificación de paquetes, firma) e interfaz en Chrome **sin conexión** (caso, bitácora, alteraciones, informe, JSON, accesibilidad). El APK no se publica si fallan las pruebas unitarias.
+- Fuentes empaquetadas (sin Google Fonts), avisos visibles ante errores inesperados, informe y exportación que informan sus fallas, y estación que detecta archivos agregados al paquete.
+- Detalle: [docs/pruebas.md](docs/pruebas.md).
+
 ## Próximas versiones
 - Reconstrucción directamente en el teléfono (Brush corre en Android).
 - Línea de tiempo del caso y exportación a CartiYA!.

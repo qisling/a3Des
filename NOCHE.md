@@ -108,3 +108,25 @@ Registro de las sesiones automáticas de 01 a 07 h. Cada sesión lee este archiv
 - Con muchas fotos el kárdex incluye todas a buen tamaño: en el P30 Pro, revisar memoria y tiempo del diálogo de impresión con ~150 fotos. Si fuera lento, reducir a miniaturas.
 - La paginación "Página X de Y" depende de la versión de Android System WebView (Chrome ≥ 131); si no la soporta, simplemente no aparece.
 - La sección 8 y `escena3d` siguen usando la escena abierta en el visor (no ligada al caso), igual que en la v0.8.
+
+### 06 h · Calidad y robustez (v0.10) — completado
+**Hecho**
+- `Integrity.kt`: algoritmos de integridad sin dependencias de Android (SHA-256 de archivos, huella encadenada de bitácora compatible con `JSON.stringify`, verificación de cadena, mensaje firmado, formato de cifrado `A3E1`). `MainActivity`, `ArScanActivity`, `Security` y `Signer` ahora usan este código (mismo resultado byte a byte; no cambia ningún formato).
+- **Pruebas unitarias JVM** (`app/src/test/.../IntegrityTest.kt`, JUnit 4, 8 pruebas) con vectores calculados en Node.js; el workflow corre `testDebugUnitTest` antes de compilar: si fallan, no se publica el APK.
+- **Prueba de la estación** (`pruebas/prueba_estacion.py`, 16 comprobaciones) con escaneo sintético: proyección exacta ARCore → COLMAP, verificación de paquetes (alterado, agregado, `../`, sin manifiesto, ZIP dañado), proyecto COLMAP, splat preliminar, firma ECDSA, vectores de bitácora.
+- **Prueba de interfaz** (`pruebas/prueba_interfaz.mjs`, Playwright + Chrome, 23 comprobaciones) con red externa bloqueada, en modo navegador y con puente `A3` simulado.
+- Nuevo workflow **Pruebas automáticas** (estación, sintaxis, interfaz).
+- Sin conexión: Inter y Space Grotesk empaquetadas (OFL, npm @fontsource 5.1.0); eliminado el enlace a Google Fonts.
+- Errores: aviso rojo en pantalla ante errores no capturados o archivos de la interfaz que no cargan; *Generar informe* y *Exportar datos* informan la falla en vez de quedar colgados.
+- Estación 0.10: ZIP dañado o sin manifiesto → mensaje claro; archivos no declarados en el manifiesto → paquete **no íntegro** (antes pasaba); comprobación de rutas del ZIP corregida (comparaba por prefijo de texto).
+- Accesibilidad: botones de plano con `aria-checked`. `__pycache__` fuera del repositorio (se colaba en a3Des-estacion.zip).
+- Documentación: `docs/pruebas.md`; README sección v0.10. Versión 0.10 (versionCode 10).
+
+**Probado**
+- Local: `node --check`; prueba de interfaz 23/23 en Chromium; estación 16/16. Las pruebas Kotlin no se pudieron correr localmente (Maven Central bloqueado en este entorno): corrieron en GitHub Actions.
+- GitHub Actions en la rama `noche-06-pruebas`: *Compilar APK* (con pruebas unitarias) y *Pruebas automáticas* en verde; luego main.
+
+**Pendiente / riesgos**
+- Las pruebas de Kotlin cubren los algoritmos, no el Keystore real ni el puente (requieren equipo o emulador; posible prueba instrumentada futura).
+- El estado del visor 3D en localStorage sigue sin cifrar.
+- No se midió rendimiento en el P30 Pro (informe con muchas fotos).

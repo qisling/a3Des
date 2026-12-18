@@ -15,6 +15,7 @@ h1,h2{font-family:"Space Grotesk",Inter,sans-serif;font-weight:600;line-height:1
 button,.btn{font:500 15px Inter,sans-serif;min-height:44px;padding:0 14px;border-radius:10px;border:1px solid var(--line);background:var(--zone);color:var(--ink);cursor:pointer;display:inline-flex;align-items:center;gap:6px}
 button:focus-visible,.btn:focus-within{outline:3px solid var(--ev);outline-offset:2px}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+#a3err{position:fixed;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom));z-index:9999;background:#b3261e;color:#fff;padding:12px 14px;border-radius:10px;font:500 14px/1.4 Inter,system-ui,sans-serif;box-shadow:0 6px 20px #0006}
 </style>
 </head>
 <body>
@@ -314,6 +315,14 @@ dialog .ok{background:var(--co);color:#fff;border:0}
 </style>
 <dialog id="dlg"><form id="dform" method="dialog"><h2 id="dtitle"></h2><div id="dbody"></div><div class="bar"><button type="button" id="dcancel">Cancelar</button><button class="ok" id="dok" type="submit">Guardar</button></div></form></dialog>
 
+<script>
+// Errores inesperados: se muestran en pantalla en vez de fallar en silencio (la evidencia guardada no se afecta).
+(function(){function show(m){var el=document.getElementById('a3err');if(!el){if(!document.body)return setTimeout(function(){show(m)},50);el=document.createElement('div');el.id='a3err';el.setAttribute('role','alert');el.addEventListener('click',function(){el.hidden=true});document.body.appendChild(el)}
+el.textContent='Error inesperado: '+m+' · La evidencia ya guardada no se ve afectada. Toca para cerrar.';el.hidden=false;clearTimeout(show.t);show.t=setTimeout(function(){el.hidden=true},10000)}
+window.a3err=show;
+addEventListener('error',function(e){var t=e.target;if(t&&t.tagName==='SCRIPT')show('no se pudo cargar '+(t.src?t.src.split('/').pop():'la interfaz')+'. Reinstala la app.');else if(e.message&&t===window)show(e.message)},true);
+addEventListener('unhandledrejection',function(e){var r=e.reason;show(String(r&&r.message||r))})})();
+</script>
 <script type="importmap">
 {"imports":{"three":"./lib/three/build/three.module.js","three/addons/":"./lib/three/examples/jsm/","@sparkjsdev/spark":"./lib/spark/spark.module.min.js"}}
 </script>
@@ -992,7 +1001,7 @@ function buildReport(D){const {rows,okN,sigN,sigOk,lsg,KEY,lv,L,nat,info,ver,now
   cur=keepCur;return html}
 $('rep').addEventListener('click',async()=>{if(!CUR){$('repmsg').textContent='Primero crea o elige un caso.';return}
   $('repmsg').textContent='Verificando archivos y bitácora…';
-  const D=await repData(),html=buildReport(D);
+  let D,html;try{D=await repData();html=buildReport(D)}catch(e){console.error(e);$('repmsg').textContent='No se pudo generar el informe: '+(e&&e.message||e)+'. Intenta de nuevo; si persiste, exporta los datos (JSON).';return}
   logEv('Informe generado',`${D.rows.length} archivos, ${D.okN}/${D.nat} íntegros, bitácora ${D.lv.ok?'íntegra':'ROTA'}`);
   if(NATIVE){A3.print(html,'Informe a3Des '+caseName(CUR));$('repmsg').textContent='Elige "Guardar como PDF" en el diálogo de impresión.'}
   else{window.__a3lastReport=html;$('repmsg').textContent='El informe PDF se genera en la app Android.'}});
@@ -1024,7 +1033,7 @@ function cartiyaJSON(D){const {rows,okN,sigN,sigOk,lsg,KEY,lv,L,nat,info,ver,now
     bitacora:L.map(e=>({i:e.i,ts:e.ts,accion:e.action||'',detalle:e.detail||'',prev:e.prev||'',hash:e.hash||'',firmado:!!e.firma,ilegible:!!(e.corrupt||e.cifrado)}))}}
 $('repjson').addEventListener('click',async()=>{if(!CUR){$('repmsg').textContent='Primero crea o elige un caso.';return}
   $('repmsg').textContent='Preparando datos…';
-  const D=await repData(),txt=JSON.stringify(cartiyaJSON(D),null,2),h=await sha(txt);
+  let txt,h;try{txt=JSON.stringify(cartiyaJSON(await repData()),null,2);h=await sha(txt)}catch(e){console.error(e);$('repmsg').textContent='No se pudieron preparar los datos: '+(e&&e.message||e)+'.';return}
   const d=new Date(),p=n=>String(n).padStart(2,'0'),name=`a3des_${(CUR.ruc||CUR.id).replace(/[^0-9A-Za-z_-]+/g,'-')}_${d.getFullYear()}${p(d.getMonth()+1)}${p(d.getDate())}_${p(d.getHours())}${p(d.getMinutes())}.json`;
   if(NATIVE){const path=A3.saveFile(name,'application/json',btoa(unescape(encodeURIComponent(txt))));
     $('repmsg').textContent=path?'Datos guardados en '+path+' · SHA-256 '+h.slice(0,16)+'…':'No se pudo guardar el archivo.';if(path)logEv('Exportación de datos estructurados',path+' · a3des-cartiya-v1 · SHA-256 '+h)}

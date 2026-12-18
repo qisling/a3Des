@@ -102,8 +102,31 @@ console.log('Interfaz en modo navegador (sin conexión):');
   });
   ok(a11y.lang === 'es', 'documento declarado en español');
   ok(a11y.p.length === 0, 'controles con nombre accesible' + (a11y.p.length ? ':\n      ' + a11y.p.join('\n      ') : ''));
+  ok(!(await page.$('#a3err:not([hidden])')), 'sin avisos de error en pantalla');
   ok(errores.length === 0, 'sin errores de página' + (errores.length ? ':\n      ' + errores.join('\n      ') : ''));
   await ctx.close();
+}
+
+// ---------- 1b. Informe y avisos de error ----------
+console.log('Informe y manejo de errores:');
+{
+  const { ctx, page, errores } = await abrir(true);
+  await page.evaluate(() => { window.__print = null; A3.print = (html, t) => { window.__print = { html, t }; }; });
+  await page.click('#vcaso'); await page.click('#cnew');
+  await page.fill('#cf_titulo', 'Informe de prueba'); await page.press('#cf_titulo', 'Tab');
+  await page.click('#rep'); await page.waitForFunction(() => window.__print, null, { timeout: 8000 }).catch(() => {});
+  const pr = await page.evaluate(() => window.__print);
+  ok(pr && /Anexo A/.test(pr.html) && /Informe de prueba/.test(pr.html), 'informe pericial generado (portada y anexos)');
+  ok(errores.length === 0, 'informe sin errores de página' + (errores.length ? ': ' + errores.join(' | ') : ''));
+  await ctx.close();
+  // si falta un archivo de la interfaz, se avisa en pantalla (antes quedaba en blanco sin explicación)
+  const c2 = await browser.newContext();
+  await c2.route('**/three.module.js', rt => rt.abort());
+  await c2.route(/^https?:\/\/(?!127\.0\.0\.1)/, rt => rt.abort());
+  const p2 = await c2.newPage(); await p2.goto(BASE); await p2.waitForTimeout(800);
+  const t = await p2.$eval('#a3err', el => !el.hidden && el.textContent).catch(() => null);
+  ok(t && /no se pudo cargar/.test(t), 'aviso visible si falta un archivo de la interfaz');
+  await c2.close();
 }
 
 // ---------- 2. Con puente A3 simulado (como en el teléfono) ----------
