@@ -50,3 +50,23 @@ Registro de las sesiones automáticas de 01 a 07 h. Cada sesión lee este archiv
 - Si se borran los datos de la app, la clave se pierde: exportar y guardar la clave pública de cada equipo.
 - El visor web público aún no verifica firmas (requiere convertir DER→P1363 para WebCrypto); posible mejora.
 - El workflow "Visor web (GitHub Pages)" falla porque Pages no está activado (acción pendiente del usuario, no es un error del código).
+
+### 03 h · Calidad de escaneo (v0.7) — completado
+**Hecho**
+- Control de calidad de cada foto candidata sobre el plano Y: nitidez (varianza del Laplaciano, umbral adaptativo = máx(8; 0,45 × mediana de las últimas 20), aceptación directa sobre 1000), luminancia media 40–225, saturados ≤ 30 %, negros ≤ 45 %. No se toman fotos con el equipo a > 0,7 m/s o > 70 °/s.
+- Guía en pantalla: anillo de cobertura (12 direcciones de vista) + barras de inclinación (cenital/oblicua/horizontal), cronómetro activo, contador de descartes, motivo de cada descarte y del seguimiento perdido (`TrackingFailureReason`), sugerencias de lo que falta.
+- Límites: 500 fotos, 25 min activos, 400 MB libres, 48 MB de memoria; al llegar se pausa y pide sellar.
+- `scan.json`: `frames[].q` y resumen `quality` (aditivo, formato compatible). Resumen en la ficha (`calidad`), Registro, informe PDF y estación (`informe.json → escaneo.calidad`). Estación 0.7.
+- Vista previa: hasta 80 fotos (la más nítida de cada tramo), color promediado ponderado por frontalidad/distancia/nitidez, tamaño de punto según distancia.
+- `busy` se libera aunque falle la escritura del JPEG (antes podía bloquear el escaneo).
+- Documentación: `docs/calidad-escaneo.md`; README sección v0.7. Versión 0.7 (versionCode 7).
+
+**Probado**
+- `node --check`; Playwright (Chrome headless) con puente simulado: Registro e informe muestran el resumen de calidad; sin errores de página. Fichas antiguas sin `calidad` no muestran nada extra.
+- Métrica de nitidez reproducida en Python con imágenes sintéticas (nítida 558 → muy borrosa 168: rechazada por el umbral relativo).
+- `py_compile` de la estación. Compilación en GitHub Actions (rama `noche-03-escaneo`, luego main).
+
+**Pendiente / riesgos**
+- Umbrales calibrados en teoría, no en el P30 Pro: si descarta demasiado (escenas oscuras o muy lisas), ajustar `SHARP_*` y los límites de luminancia en `ArScanActivity` (constantes al inicio).
+- El anillo usa la dirección de la vista, no la posición alrededor de la evidencia; para escenas exteriores grandes podría complementarse con un mapa de recorrido.
+- La estación aún no usa `q` para ponderar fotos en COLMAP/Brush (posible mejora).

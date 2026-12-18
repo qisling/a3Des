@@ -37,6 +37,14 @@ Sitio del suceso en 3D y realidad virtual, con cámara forense y cadena de custo
 - Lo capturado con versiones anteriores sigue funcionando y aparece como "sin firma"; no se firma retroactivamente.
 - Esquema detallado: [docs/firma-digital.md](docs/firma-digital.md).
 
+## v0.7 · Calidad del escaneo 3D
+- Cada fotograma candidato se mide antes de guardarlo: nitidez (varianza del Laplaciano, con umbral que se adapta a la escena), luminancia media y porcentaje de píxeles saturados o negros. Se descartan las fotos movidas, oscuras o sobreexpuestas, y no se toman fotos mientras el teléfono se mueve demasiado rápido.
+- Anillo de cobertura en pantalla (12 direcciones de vista y barras de inclinación cenital/oblicua/horizontal), cronómetro, contador de descartes y guía que indica qué falta (vistas cenitales, direcciones sin cubrir, motivo del seguimiento perdido).
+- Límites de seguridad: 500 fotos, 25 minutos activos, espacio libre y memoria; al llegar a uno el escaneo se pausa y pide sellar.
+- `scan.json` agrega la calidad de cada foto (`q`) y un resumen (`quality`); el resumen aparece en Registro, en el informe PDF y en el informe de la estación. Formato compatible con paquetes anteriores.
+- Vista previa 3D mejorada: color promediado entre varias fotos (pesan más las frontales, cercanas y nítidas) y tamaño de cada punto según la distancia.
+- Detalle: [docs/calidad-escaneo.md](docs/calidad-escaneo.md).
+
 ## Próximas versiones
 - Reconstrucción directamente en el teléfono (Brush corre en Android).
 - Línea de tiempo del caso y exportación a CartiYA!.
