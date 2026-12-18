@@ -36,7 +36,7 @@ from pathlib import Path
 
 import numpy as np
 
-VERSION = "0.11"
+VERSION = "0.12"
 
 
 def sha256(path: Path) -> str:
@@ -173,7 +173,7 @@ def preparar_colmap(work: Path, proj: Path) -> dict:
     return scan
 
 
-def reconstruir(proj: Path, scan: dict, refinar: bool = True) -> dict:
+def reconstruir(proj: Path, scan: dict, refinar: bool = True, externas: list | None = None, tag_m: float = 0.0, ajustar: bool = False) -> dict:
     import pycolmap
     db = proj / "database.db"
     if db.exists():
@@ -183,17 +183,23 @@ def reconstruir(proj: Path, scan: dict, refinar: bool = True) -> dict:
     ro = pycolmap.ImageReaderOptions()
     ro.camera_model = "PINHOLE"
     ro.camera_params = f"{K['fx']},{K['fy']},{K['cx']},{K['cy']}"
+    externas = externas or []
+    nombres = [Path(fr["file"]).name for fr in scan["frames"]]
     log("Extrayendo puntos característicos (SIFT)…")
-    pycolmap.extract_features(db, img_dir, camera_mode=pycolmap.CameraMode.SINGLE, reader_options=ro)
+    pycolmap.extract_features(db, img_dir, image_names=nombres, camera_mode=pycolmap.CameraMode.SINGLE, reader_options=ro)
+    if externas:
+        log(f"Extrayendo puntos de {len(externas)} fotos de cámara externa (calibración desde EXIF, una cámara por carpeta)…")
+        pycolmap.extract_features(db, img_dir, image_names=externas, camera_mode=pycolmap.CameraMode.PER_FOLDER)
     log("Emparejando fotos…")
-    n = len(scan["frames"])
-    if n <= 150:
+    n = len(nombres) + len(externas)
+    if n <= 400:
         pycolmap.match_exhaustive(db)
     else:
         pycolmap.match_sequential(db)
     dbo = pycolmap.Database.open(str(db))
     db_imgs = {im.name: im for im in dbo.read_all_images()}
-    cam = dbo.read_all_cameras()[0]
+    cams = {c.camera_id: c for c in dbo.read_all_cameras()}
+    cam = cams[db_imgs[nombres[0]].camera_id]
     dbo.close()
     rec = pycolmap.Reconstruction()
     rec.add_camera_with_trivial_rig(cam)
@@ -213,6 +219,16 @@ def reconstruir(proj: Path, scan: dict, refinar: bool = True) -> dict:
             tri.write(str(out))
         except Exception as e:
             log(f"Ajuste de haces omitido: {e}")
+    res_ext = None
+    if externas:
+        tri, res_ext = registrar_externas(proj, db, img_dir, out, tri, externas)
+    res_tag = medir_apriltags(tri, img_dir, tag_m) if tag_m > 0 else None
+    if res_tag and res_tag.get("factor") and ajustar:
+        f = res_tag["factor"]
+        tri.transform(pycolmap.Sim3d(f, pycolmap.Rotation3d(), np.zeros(3)))
+        tri.write(str(out))
+        res_tag["escala_ajustada"] = True
+        log(f"Escala ajustada por los marcadores: × {f:.5f}")
     pts = np.array([p.xyz for p in tri.points3D.values()]) if tri.points3D else np.zeros((0, 3))
     err = float(np.mean([p.error for p in tri.points3D.values()])) if tri.points3D else None
     log(f"Geometría: {len(pts)} puntos 3D, error medio de reproyección {err:.2f} px" if err is not None else "Sin puntos 3D.")
@@ -220,9 +236,118 @@ def reconstruir(proj: Path, scan: dict, refinar: bool = True) -> dict:
     if len(pts):
         cols = np.array([p.color for p in tri.points3D.values()], dtype=np.float32)
         escribir_splat_preliminar(proj / "a3des_preliminar.ply", pts, cols)
-    return {"puntos3D": int(len(pts)), "error_reproyeccion_px": err,
+        exportar_e57(proj / "a3des_puntos.e57", pts, cols)
+    return {"puntos3D": int(len(pts)), "error_reproyeccion_px": err, "fotos_externas": res_ext, "marcadores": res_tag,
             "extension_m": (pts.max(0) - pts.min(0)).round(3).tolist() if len(pts) else None,
             "minimo_m": pts.min(0).round(3).tolist() if len(pts) else None}
+
+
+def registrar_externas(proj: Path, db: Path, img_dir: Path, out: Path, tri, externas: list):
+    """Registra fotos de una cámara externa en el modelo, sin mover las poses métricas de ARCore."""
+    import pycolmap
+    log("Registrando las fotos externas en el modelo (poses ARCore fijas)…")
+    opts = pycolmap.IncrementalPipelineOptions()
+    opts.fix_existing_frames = True
+    if hasattr(opts, "multiple_models"):
+        opts.multiple_models = False
+    tmp = proj / "sparse_ext"
+    tmp.mkdir(exist_ok=True)
+    antes = {im.name: np.array(im.cam_from_world().translation if callable(im.cam_from_world) else im.cam_from_world.translation) for im in tri.images.values()}
+    try:
+        recs = pycolmap.incremental_mapping(db, img_dir, tmp, opts, input_path=out)
+    except Exception as e:
+        log(f"No se pudieron registrar las fotos externas: {e}")
+        return tri, {"total": len(externas), "registradas": 0, "error": str(e)}
+    if not recs:
+        log("Ninguna foto externa se pudo registrar (poca superposición con el escaneo).")
+        return tri, {"total": len(externas), "registradas": 0}
+    rec = max(recs.values(), key=lambda r: r.num_reg_images() if hasattr(r, "num_reg_images") else len(r.images))
+    ext_set = set(externas)
+    reg = [im.name for im in rec.images.values() if im.name in ext_set and (im.has_pose if hasattr(im, "has_pose") else True)]
+    mov = []
+    for im in rec.images.values():
+        if im.name in antes:
+            t = np.array(im.cam_from_world().translation if callable(im.cam_from_world) else im.cam_from_world.translation)
+            mov.append(float(np.linalg.norm(t - antes[im.name])))
+    desp = max(mov) if mov else 0.0
+    if reg and desp < 0.01:
+        rec.write(str(out))
+        log(f"Fotos externas registradas: {len(reg)} de {len(externas)}. Poses de ARCore intactas (desplazamiento máx. {desp*1000:.2f} mm).")
+        res = {"total": len(externas), "registradas": len(reg), "no_registradas": sorted(ext_set - set(reg)),
+               "desplazamiento_poses_arcore_mm": round(desp * 1000, 3)}
+        return rec, res
+    log(f"Se descartó el registro externo (registradas {len(reg)}, desplazamiento de ARCore {desp:.3f} m).")
+    return tri, {"total": len(externas), "registradas": 0, "desplazamiento_poses_arcore_mm": round(desp * 1000, 3)}
+
+
+def medir_apriltags(rec, img_dir: Path, lado_m: float) -> dict | None:
+    """Detecta marcadores AprilTag 36h11, triangula sus esquinas y compara el lado con el impreso."""
+    try:
+        import cv2
+    except ImportError:
+        log("OpenCV no está instalado: se omite la verificación con marcadores.")
+        return None
+    dic = cv2.aruco.getPredefinedDictionary(cv2.aruco.DICT_APRILTAG_36h11)
+    prm = cv2.aruco.DetectorParameters()
+    prm.cornerRefinementMethod = cv2.aruco.CORNER_REFINE_APRILTAG
+    det = cv2.aruco.ArucoDetector(dic, prm)
+    obs = {}
+    for im in rec.images.values():
+        g = cv2.imread(str(img_dir / im.name), cv2.IMREAD_GRAYSCALE)
+        if g is None:
+            continue
+        corners, ids, _ = det.detectMarkers(g)
+        if ids is None:
+            continue
+        cam = rec.cameras[im.camera_id]
+        cfw = im.cam_from_world() if callable(im.cam_from_world) else im.cam_from_world
+        P = np.asarray(cfw.matrix())
+        for c, i in zip(corners, ids.flatten()):
+            xy = np.asarray(cam.cam_from_img(c.reshape(4, 2).astype(np.float64)))
+            obs.setdefault(int(i), []).append((P, xy))
+    res = []
+    for tid, L in sorted(obs.items()):
+        if len(L) < 2:
+            continue
+        X = []
+        for k in range(4):
+            A = []
+            for P, xy in L:
+                x, y = xy[k]
+                A.append(x * P[2] - P[0]); A.append(y * P[2] - P[1])
+            _, _, Vt = np.linalg.svd(np.array(A))
+            h = Vt[-1]; X.append(h[:3] / h[3])
+        X = np.array(X)
+        lados = [float(np.linalg.norm(X[k] - X[(k + 1) % 4])) for k in range(4)]
+        med = float(np.mean(lados))
+        res.append({"id": tid, "vistas": len(L), "lado_medido_m": round(med, 5), "lado_impreso_m": lado_m,
+                    "error_pct": round((med - lado_m) / lado_m * 100, 2), "centro_m": X.mean(0).round(4).tolist()})
+    if not res:
+        log("No se encontraron marcadores AprilTag en al menos dos fotos.")
+        return {"marcadores": [], "factor": None}
+    f = float(np.median([lado_m / r["lado_medido_m"] for r in res]))
+    for r in res:
+        log(f"Marcador {r['id']}: lado {r['lado_medido_m']*100:.2f} cm (impreso {lado_m*100:.1f} cm, error {r['error_pct']:+.2f} %, {r['vistas']} vistas)")
+    log(f"Verificación de escala con marcadores: factor × {f:.5f} ({(f-1)*100:+.2f} %).")
+    return {"marcadores": res, "factor": round(f, 6), "error_escala_pct": round((1 / f - 1) * 100, 3)}
+
+
+def exportar_e57(path: Path, xyz, rgb):
+    """Nube de puntos en formato E57 (abre en FARO SCENE/Zone, Leica Cyclone, CloudCompare)."""
+    try:
+        import pye57
+    except ImportError:
+        log("pye57 no está instalado: se omite la exportación E57.")
+        return
+    try:
+        e = pye57.E57(str(path), mode="w")
+        c = np.clip(np.asarray(rgb), 0, 255).astype(np.uint8)
+        e.write_scan_raw({"cartesianX": xyz[:, 0].astype(np.float64), "cartesianY": xyz[:, 1].astype(np.float64),
+                          "cartesianZ": xyz[:, 2].astype(np.float64), "colorRed": c[:, 0], "colorGreen": c[:, 1], "colorBlue": c[:, 2]},
+                         name="a3Des")
+        e.close()
+    except Exception as ex:
+        log(f"No se pudo exportar E57: {ex}")
 
 
 def escribir_splat_preliminar(path: Path, xyz, rgb, lado=0.012):
@@ -264,12 +389,51 @@ def entrenar(proj: Path, salida: Path, pasos: int) -> Path | None:
     return destino if destino.exists() else None
 
 
+EXT_OK = {".jpg", ".jpeg", ".png", ".tif", ".tiff"}
+
+
+def copiar_externas(carpeta: Path, img_dir: Path):
+    """Copia las fotos externas (con su huella SHA-256 y datos EXIF) a images/ext/<subcarpeta>/."""
+    from PIL import Image
+    from PIL.ExifTags import TAGS
+    fotos = sorted(p for p in Path(carpeta).rglob("*") if p.suffix.lower() in EXT_OK)
+    lista, nombres = [], []
+    for p in fotos:
+        rel = p.relative_to(carpeta)
+        sub = rel.parent.as_posix() if rel.parent.as_posix() != "." else "camara"
+        dest = img_dir / "ext" / sub / p.name
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(p, dest)
+        exif = {}
+        try:
+            raw = Image.open(p).getexif()
+            for k, v in raw.items():
+                n = TAGS.get(k, str(k))
+                if n in ("Make", "Model", "DateTime", "LensModel"):
+                    exif[n] = str(v).strip()
+            sub_ifd = raw.get_ifd(0x8769) if hasattr(raw, "get_ifd") else {}
+            for k, v in sub_ifd.items():
+                n = TAGS.get(k, str(k))
+                if n in ("DateTimeOriginal", "FocalLength", "FocalLengthIn35mmFilm", "LensModel"):
+                    exif[n] = str(v).strip()
+        except Exception:
+            pass
+        nombre = (Path("ext") / sub / p.name).as_posix()
+        nombres.append(nombre)
+        lista.append({"archivo": rel.as_posix(), "sha256": sha256(p), "exif": exif})
+    log(f"Fotos externas: {len(fotos)} archivos con su huella SHA-256.")
+    return nombres, {"carpeta": str(carpeta), "fotos": lista}
+
+
 def main():
     ap = argparse.ArgumentParser(description="a3Des · Estación de reconstrucción 3D")
     ap.add_argument("paquete", type=Path, help="ZIP de escaneo generado por la app a3Des")
     ap.add_argument("--salida", type=Path, default=None)
     ap.add_argument("--pasos", type=int, default=15000, help="pasos de entrenamiento del splat")
     ap.add_argument("--sin-entrenar", action="store_true")
+    ap.add_argument("--fotos", type=Path, default=None, help="carpeta con fotos de una cámara externa (réflex/mirrorless) para complementar el escaneo")
+    ap.add_argument("--marcador-cm", type=float, default=10.0, help="lado impreso del marcador AprilTag en cm (0 = no buscar)")
+    ap.add_argument("--ajustar-escala", action="store_true", help="aplicar el factor de escala medido con los marcadores")
     ap.add_argument("--clave", type=Path, default=None, help="clave pública del teléfono (.pem/.json) para comprobar la firma")
     a = ap.parse_args()
     t0 = time.time()
@@ -290,12 +454,17 @@ def main():
         log(f"Control de calidad del teléfono: {q.get('accepted')} fotos aceptadas, "
             f"{sum(int(v or 0) for v in rj.values())} descartadas, cobertura {q.get('coverage', {}).get('percent', '?')} %.")
     shutil.copy(work / "points_arcore.ply", proj / "points_arcore.ply") if (work / "points_arcore.ply").exists() else None
-    informe["geometria"] = reconstruir(proj, scan)
+    externas = []
+    if a.fotos:
+        externas, informe["fotos_externas"] = copiar_externas(a.fotos, proj / "images")
+    informe["geometria"] = reconstruir(proj, scan, externas=externas, tag_m=a.marcador_cm / 100.0, ajustar=a.ajustar_escala)
     shutil.copy(proj / "puntos_colmap.ply", salida / "a3des_puntos.ply")
     if (proj / "a3des_preliminar.ply").exists():
         shutil.copy(proj / "a3des_preliminar.ply", salida / "a3des_preliminar.ply")
     modelo = None if a.sin_entrenar else entrenar(proj, salida, a.pasos)
-    salidas = {p.name: sha256(p) for p in [salida / "a3des_puntos.ply", salida / "a3des_preliminar.ply", modelo] if p and p.exists()}
+    if (proj / "a3des_puntos.e57").exists():
+        shutil.copy(proj / "a3des_puntos.e57", salida / "a3des_puntos.e57")
+    salidas = {p.name: sha256(p) for p in [salida / "a3des_puntos.ply", salida / "a3des_puntos.e57", salida / "a3des_preliminar.ply", modelo] if p and p.exists()}
     informe["salidas"] = salidas
     informe["duracion_s"] = round(time.time() - t0, 1)
     informe["fin"] = datetime.now().astimezone().isoformat(timespec="seconds")

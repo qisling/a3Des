@@ -2,6 +2,12 @@
 
 Formato: versión · fecha · cambios. Ninguna versión cambia el formato de los datos sin migración: lo capturado con versiones anteriores sigue funcionando y verificándose.
 
+## 0.12 · 18-12-2026 · Instrumento externo, cámara externa y marcadores
+- **Medidas de control con instrumento externo** (Leica DISTO u otro): ingreso manual o importación de CSV (separador, coma decimal, columna y unidad detectados), vinculación a dos puntos del modelo con su diferencia, estadísticas de precisión (media, RMS y máximo), calibración de escala opcional, y registro en la bitácora, el informe y el JSON. Ver [docs/medidas-externas.md](docs/medidas-externas.md).
+- **Estación:** fotos de cámara externa (`--fotos`) registradas sin mover las poses de ARCore, con huella y EXIF; **marcadores AprilTag** (`--marcador-cm`, `--ajustar-escala`) para verificar la escala; exportación **E57**.
+- Hoja de marcadores imprimible (`marcador_escala.py`) y botón para guardarla desde el Registro.
+- Prueba de interfaz: 29 comprobaciones (incluye los controles e importación de CSV).
+
 ## 0.11 · 18-12-2026
 - Documentación de usuario: [manual de usuario](docs/manual-usuario.md) y [protocolo operativo](docs/protocolo-operativo.md) para el sitio del suceso.
 - Corrección: la franja de datos de las vistas capturadas en el visor 3D decía "a3Des v0.8" fijo; ahora indica la versión real de la app. La prueba de interfaz comprueba que la versión de la interfaz y del APK coincidan.

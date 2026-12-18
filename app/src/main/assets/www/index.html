@@ -93,6 +93,7 @@ aside h2 small{font:500 13px Inter,sans-serif;color:var(--mut)}
 .scale{background:var(--zone);border-radius:12px;padding:12px;font-size:14px}
 .scale b{font-family:"Space Grotesk",sans-serif;font-size:22px;display:block}
 .list{display:grid;gap:8px;margin:0;padding:0;list-style:none}
+.ctin input{position:absolute;opacity:0;width:1px;height:1px}.num.c{background:#14804a;color:#fff;font-size:12px}.ctsum{background:var(--zone);border-radius:12px;padding:10px 12px;font-size:14px;margin-bottom:8px}.ctsum b{font-family:'Space Grotesk',sans-serif}
 .list li{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:10px;align-items:center;border:1px solid var(--line);border-radius:12px;padding:8px 10px}
 .num{width:34px;height:34px;border-radius:8px;background:var(--ev);color:#10131a;display:grid;place-items:center;font:600 16px "Space Grotesk",sans-serif}
 .num.m{background:var(--co);color:#fff;font-size:12px}.num.t{background:var(--red);color:#fff;font-size:12px}.num.n{background:#8a5cf6;color:#fff;font-size:12px}.num.w{background:#1f9d6b;color:#fff;font-size:12px}
@@ -112,6 +113,13 @@ aside h2 small{font:500 13px Inter,sans-serif;color:var(--mut)}
   <div>
     <h2>Mediciones <small id="msCount"></small></h2>
     <ul class="list" id="msList"></ul>
+  </div>
+  <div>
+    <h2>Control con instrumento externo <small id="ctCount"></small></h2>
+    <p class="note">Opcional. Ingresa medidas tomadas con tu medidor láser (Leica DISTO u otro) o importa su CSV, y vincúlalas a dos puntos del modelo: a3Des calcula el error y puede calibrar la escala con ellas.</p>
+    <div id="ctSum"></div>
+    <ul class="list" id="ctList"></ul>
+    <div class="bar"><button id="ctAdd" type="button">Agregar medida</button><label class="btn ctin" for="ctCsv">Importar CSV<input id="ctCsv" type="file" accept=".csv,.txt,text/csv,text/plain"></label><button id="ctCal" type="button">Calibrar escala con controles</button></div>
   </div>
   <div>
     <h2>Anotaciones <small id="ntCount"></small></h2>
@@ -294,6 +302,7 @@ header{padding-top:max(14px,env(safe-area-inset-top))}
     <button id="rvideo" type="button" class="ok" style="background:var(--co);color:#fff;border:0">Grabar video</button>
     <button id="rar" type="button">Medir en AR</button>
     <button id="rscan" type="button" class="ok" style="background:#E8892E;color:#fff;border:0">Escanear sitio 3D</button>
+    <button id="rtag" type="button">Hoja de marcadores de escala</button>
     <button id="rcsv" type="button">Exportar registro (CSV)</button>
   </div>
   <div>
@@ -338,8 +347,8 @@ import {StereoEffect} from 'three/addons/effects/StereoEffect.js';
 const $=i=>document.getElementById(i);
 const stage=$('stage'),hint=$('hint');
 const TIPOS=['Vaina','Proyectil','Arma','Mancha pardo-rojiza','Huella','Celular o dispositivo','Documento','Prenda','Impacto','Otro'];
-const MODOS=[['orbit','Recorrer','Arrastra para girar, pellizca para acercar.'],['walk','Caminar','Usa el joystick para avanzar y arrastra para mirar. Toca el piso para saltar a ese punto.'],['ev','Evidencia','Toca una superficie para fijar una evidencia.'],['dist','Medir','Toca dos puntos para medir la distancia.'],['tray','Trayectoria','Toca el origen y luego el punto de impacto.'],['wit','Testigo','Toca el piso donde estaba el testigo para ver desde su altura. La vista queda guardada.'],['nota','Nota','Toca un punto de la escena para dejar una anotación.'],['scale','Escala','Toca dos puntos de medida conocida (ej. una huincha) para calibrar.']];
-let S={sceneId:'demo',ev:[],ms:[],notes:[],wit:[],scale:1,next:1,eye:1.6},mode='orbit',witCur=null,pend=null,undo=[],U=.15,saved=null;
+const MODOS=[['orbit','Recorrer','Arrastra para girar, pellizca para acercar.'],['walk','Caminar','Usa el joystick para avanzar y arrastra para mirar. Toca el piso para saltar a ese punto.'],['ev','Evidencia','Toca una superficie para fijar una evidencia.'],['dist','Medir','Toca dos puntos para medir la distancia.'],['tray','Trayectoria','Toca el origen y luego el punto de impacto.'],['wit','Testigo','Toca el piso donde estaba el testigo para ver desde su altura. La vista queda guardada.'],['nota','Nota','Toca un punto de la escena para dejar una anotación.'],['scale','Escala','Toca dos puntos de medida conocida (ej. una huincha) para calibrar.'],['ctl','Control','Toca el primer extremo de la medida de control y luego el segundo.']];
+let S={sceneId:'demo',ev:[],ms:[],notes:[],wit:[],ctl:[],scale:1,next:1,eye:1.6},mode='orbit',witCur=null,pend=null,undo=[],U=.15,saved=null;
 
 // ---- three ----
 const renderer=new THREE.WebGLRenderer({antialias:true});
@@ -423,7 +432,7 @@ function fit(){
   controls.target.copy(c);camera.position.set(c.x+r*.55,c.y+r*.55,c.z+r*.85);camera.near=r/500;camera.far=r*50;camera.updateProjectionMatrix();
   controls.enableZoom=controls.enablePan=true;saved=null}
 function store(){try{localStorage.setItem('revive3d:'+S.sceneId,JSON.stringify(S))}catch(e){}}
-function restore(id,fallback){let d=null;try{d=JSON.parse(localStorage.getItem('revive3d:'+id))}catch(e){}S={...{ev:[],ms:[],notes:[],wit:[],scale:1,next:1,eye:1.6},...(d||fallback||{}),sceneId:id};for(const k of['ev','ms','notes','wit'])if(!Array.isArray(S[k]))S[k]=[];undo=[]}
+function restore(id,fallback){let d=null;try{d=JSON.parse(localStorage.getItem('revive3d:'+id))}catch(e){}S={...{ev:[],ms:[],notes:[],wit:[],ctl:[],scale:1,next:1,eye:1.6},...(d||fallback||{}),sceneId:id};for(const k of['ev','ms','notes','wit'])if(!Array.isArray(S[k]))S[k]=[];undo=[]}
 function loadDemo(){clearWorld();world.add(buildDemo());restore('demo',JSON.parse(JSON.stringify(DEMO)));fit();$('tag').textContent='Escena de ejemplo (montada)';draw();setMode('orbit')}
 function place(obj,name){
   clearWorld();const b=new THREE.Box3().setFromObject(obj),c=b.getCenter(new THREE.Vector3());
@@ -463,6 +472,7 @@ function draw(){
         const rg=new THREE.Mesh(new THREE.TorusGeometry(d.length()*Math.tan(q.inc*Math.PI/180),U*.02,6,48),new THREE.MeshBasicMaterial({color:0xff4d4f,depthTest:false,transparent:true,opacity:.7}));
         rg.position.copy(a);rg.quaternion.setFromUnitVectors(new THREE.Vector3(0,0,1),dir);rg.renderOrder=9;annot.add(rg)}
       const t=traj(q);const s=sprite(t.el+'° · '+t.az+'°'+(q.inc>0?' ±'+q.inc+'°':''),'#d6262b','#ffffff',q.inc>0?420:320,96);s.position.copy(mid).y+=U*.6;annot.add(s)}}
+  for(const c of (S.ctl||[]))if(c.a&&c.b){const a=V(c.a),b=V(c.b),e=ctlErr(c);annot.add(line(a,b,0x2ecc71),dot(a,0x2ecc71,U*.08),dot(b,0x2ecc71,U*.08));const s=sprite('C'+c.n+' '+(e.d>=0?'+':'')+(e.d*100).toFixed(1)+' cm','#14804a','#ffffff',360,96);s.position.copy(a.clone().lerp(b,.5)).y+=U*.6;annot.add(s)}
   for(const n of S.notes){const p=V(n.p),top=p.clone().add(new THREE.Vector3(0,U*1.1,0)),t=String(n.txt||'').slice(0,28)+(String(n.txt||'').length>28?'…':'');
     annot.add(dot(p,0x8a5cf6,U*.08),line(p,top,0x8a5cf6));const s=sprite(t,'#6d3fe0','#ffffff',Math.min(1024,80+t.length*30),96);s.position.copy(top);annot.add(s)}
   for(const w of S.wit){const p=V(w.p),top=p.clone();top.y+=(w.eye||S.eye)/S.scale*.85;
@@ -476,8 +486,59 @@ function distTxt(q){const a=V(q.a),b=V(q.b);return 'Horizontal '+fmt(Math.hypot(
 // ---- panel ----
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
 const pos=p=>p.map(v=>(v*S.scale).toFixed(2)).join(' · ');
+// ---- control con instrumento externo ----
+let ctlLink=null;
+function ctlErr(c){const raw=V(c.a).distanceTo(V(c.b)),model=raw*S.scale,d=model-c.real;return{raw,model,d,pct:c.real>0?Math.abs(d)/c.real*100:0}}
+function ctlStats(){const L=(S.ctl||[]).filter(c=>c.a&&c.b&&c.real>0);if(!L.length)return null;const E=L.map(c=>ctlErr(c).d);
+  return{n:L.length,mae:E.reduce((s,x)=>s+Math.abs(x),0)/E.length,rms:Math.sqrt(E.reduce((s,x)=>s+x*x,0)/E.length),max:Math.max(...E.map(Math.abs)),
+    pct:L.reduce((s,c)=>s+ctlErr(c).pct,0)/L.length}}
+const cm=v=>(v*100).toFixed(1)+' cm';
+function ctlPanel(){const C=S.ctl||[],st=ctlStats();$('ctCount').textContent=C.length;
+  $('ctSum').innerHTML=st?`<div class="ctsum"><b>Precisión verificada con ${st.n} control${st.n>1?'es':''}</b><br>Error medio ${cm(st.mae)} · RMS ${cm(st.rms)} · máximo ${cm(st.max)} · ${st.pct.toFixed(2)} % promedio</div>`:'';
+  $('ctList').innerHTML=C.length?C.map(c=>{const e=c.a&&c.b?ctlErr(c):null;return`<li><span class="num c">C${c.n}</span><div><p><b>${c.real.toFixed(3)} m</b>${c.desc?' · '+esc(c.desc):''}</p><small>${esc(c.inst||'Instrumento externo')}${c.serie?' N° '+esc(c.serie):''}${c.fecha?' · '+esc(fdate(c.fecha)):''}${e?` · modelo ${e.model.toFixed(3)} m · diferencia <b>${e.d>=0?'+':''}${cm(e.d)}</b> (${e.pct.toFixed(1)} %)`:' · sin vincular al modelo'}</small></div><div class="row"><button type="button" data-cl="${c.id}">${e?'Revincular':'Vincular'}</button><button type="button" data-ce="${c.id}">Editar</button><button type="button" data-del="${c.id}" aria-label="Eliminar">✕</button></div></li>`}).join(''):'<p class="empty">Sin medidas de control.</p>'}
+function ctlForm(it){let inst='Leica DISTO';try{inst=localStorage.getItem('a3des:inst')||inst}catch(e){}
+  const now=localISO(new Date()).slice(0,16);
+  ask(it?'Editar medida de control':'Medida de control',`<label>Descripción<input id="cd" maxlength="120" value="${it?esc(it.desc||''):''}" placeholder="ej. Ancho de la puerta principal"></label>
+   <label>Medida del instrumento (metros)<input id="cr" type="number" step="0.001" min="0.001" inputmode="decimal" value="${it?it.real:''}" placeholder="ej. 2.347"></label>
+   <label>Instrumento<input id="ci" maxlength="60" value="${esc(it?it.inst||'':inst)}"></label>
+   <label>N° de serie (opcional)<input id="cs" maxlength="40" value="${it?esc(it.serie||''):''}"></label>
+   <label>Fecha y hora de la medición<input id="cf" type="datetime-local" value="${it&&it.fecha?esc(it.fecha.slice(0,16)):now}"></label>
+   <label>Observación (opcional)<input id="co" maxlength="200" value="${it?esc(it.obs||''):''}"></label>`,()=>{
+    const real=parseFloat(String($('cr').value).replace(',','.'));if(!(real>0)){say('Ingresa la medida en metros.');return false}
+    const d={desc:$('cd').value.trim(),real,inst:$('ci').value.trim(),serie:$('cs').value.trim(),fecha:$('cf').value,obs:$('co').value.trim()};
+    try{localStorage.setItem('a3des:inst',d.inst)}catch(e){}
+    if(it){Object.assign(it,d);logEv('Control editado','C'+it.n+': '+real.toFixed(3)+' m ('+d.inst+')')}
+    else{const c={id:S.next++,n:Math.max(0,...(S.ctl||[]).map(x=>x.n))+1,...d};S.ctl.push(c);undo.push(c.id);logEv('Medida de control ingresada','C'+c.n+' '+(d.desc||'')+': '+real.toFixed(3)+' m · '+d.inst+(d.serie?' N° '+d.serie:''))}
+    draw();if(!it&&confirmLink)ctlStartLink(S.ctl[S.ctl.length-1].id)})}
+let confirmLink=true;
+function ctlStartLink(id){const c=S.ctl.find(x=>x.id===id);if(!c)return;ctlLink=id;setMode('ctl');hint.textContent='Control C'+c.n+' ('+c.real.toFixed(3)+' m): toca el primer extremo en el modelo y luego el segundo.'}
+$('ctAdd').addEventListener('click',()=>ctlForm());
+$('ctCal').addEventListener('click',()=>{const L=(S.ctl||[]).filter(c=>c.a&&c.b&&c.real>0);if(!L.length){say('Primero vincula al menos una medida de control al modelo.');return}
+  const r=L.map(c=>c.real/ctlErr(c).raw).sort((a,b)=>a-b),k=r.length%2?r[(r.length-1)/2]:(r[r.length/2-1]+r[r.length/2])/2,old=S.scale;
+  ask('Calibrar escala con controles',`<p>Factor de escala propuesto: <b>× ${k.toFixed(5)}</b> (mediana de ${L.length} control${L.length>1?'es':''}; actual × ${old.toFixed(5)}).</p><p class="note">Todas las posiciones y medidas de la escena se recalculan con este factor. Con un solo control no queda margen para verificar: lo ideal son 3 o más, en distintas direcciones.</p>`,()=>{
+    S.scale=k;draw();const st=ctlStats();logEv('Escala calibrada con controles','× '+k.toFixed(5)+' (antes × '+old.toFixed(5)+'); error residual RMS '+cm(st.rms));say('Escala calibrada. Error residual RMS '+cm(st.rms)+'.')},'Aplicar')});
+$('ctCsv').addEventListener('change',async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
+  let t='';try{t=await f.text()}catch(x){say('No se pudo leer el archivo.');return}
+  const lines=t.replace(/^\ufeff/,'').split(/\r?\n/).filter(l=>l.trim());if(!lines.length){say('El archivo está vacío.');return}
+  const dl=[';','\t',','].map(d=>[d,lines.slice(0,5).reduce((s,l)=>s+l.split(d).length-1,0)]).sort((a,b)=>b[1]-a[1])[0][0];
+  const cells=lines.map(l=>l.split(dl).map(x=>x.trim().replace(/^"|"$/g,'')));
+  const num=v=>{const x=parseFloat(String(v).replace(/\s/g,'').replace(dl===','?/$^/:/,/,'.').replace(/[^0-9.\-]/g,''));return isFinite(x)?x:NaN};
+  const hasHead=cells[0].every(c=>isNaN(num(c))||/[a-z]/i.test(c));const head=hasHead?cells[0].map(h=>h.toLowerCase()):[];const rows=hasHead?cells.slice(1):cells;
+  let ci=head.findIndex(h=>/dist|medida|valor|length|value|largo/.test(h));if(ci<0)ci=(rows[0]||[]).findIndex(c=>!isNaN(num(c))&&!/[a-z]{2,}/i.test(c));
+  if(ci<0){say('No encontré una columna con medidas en el archivo.');return}
+  const di=head.findIndex((h,i)=>i!==ci&&/desc|nombre|name|nota|label|punto|etiqueta|comment/.test(h));
+  const hu=(head[ci]||'')+' '+(rows[0]?rows[0][ci]:'');const unit=/mm/.test(hu)?'mm':/cm/.test(hu)?'cm':/ft|pies|'/.test(hu)?'ft':/\bin\b|"|pulg/.test(hu)?'in':'m';
+  const vals=rows.map((r,i)=>({desc:di>=0?r[di]||'':'Fila '+(i+1),v:num(r[ci])})).filter(x=>x.v>0);
+  if(!vals.length){say('No encontré medidas válidas.');return}
+  ask('Importar medidas de control',`<p>${vals.length} medidas encontradas en <b>${esc(f.name)}</b> (columna «${esc(head[ci]||'N° '+(ci+1))}»).</p>
+    <label>Unidad del archivo<select id="cu">${['m','cm','mm','ft','in'].map(u=>`<option${u===unit?' selected':''}>${u}</option>`).join('')}</select></label>
+    <label>Instrumento<input id="ci2" value="Leica DISTO"></label><p class="note">Primeras: ${vals.slice(0,4).map(x=>esc(x.desc)+' '+x.v).join(' · ')}</p>`,()=>{
+      const k={m:1,cm:.01,mm:.001,ft:.3048,in:.0254}[$('cu').value],inst=$('ci2').value.trim();
+      for(const x of vals){const c={id:S.next++,n:Math.max(0,...S.ctl.map(y=>y.n))+1,desc:x.desc,real:+(x.v*k).toFixed(4),inst,serie:'',fecha:'',obs:'Importada de '+f.name};S.ctl.push(c)}
+      draw();logEv('Medidas de control importadas',vals.length+' medidas desde '+f.name+' ('+inst+')');say(vals.length+' medidas importadas. Usa Vincular en cada una para compararlas con el modelo.')},'Importar')});
 function panel(){
   $('scaleBox').innerHTML=`<b>Escala ${S.scale===1?'1 : 1':'× '+S.scale.toFixed(3)}</b>${S.scale===1?'Sin calibrar. Se asume que el modelo viene en metros.':'Calibrada con una medida conocida.'} Altura de ojos del testigo: ${S.eye.toFixed(2)} m.`;
+  ctlPanel();
   $('evCount').textContent=S.ev.length+' fijadas';$('msCount').textContent=S.ms.length;$('ntCount').textContent=S.notes.length;$('wtCount').textContent=S.wit.length;
   $('ntList').innerHTML=S.notes.length?S.notes.map(n=>`<li><span class="num n">NOTA</span><div><p>${esc(n.txt)}</p><small>X·Y·Z ${pos(n.p)} m</small></div><div class="row"><button data-go="${n.id}" type="button">Ir</button><button data-en="${n.id}" type="button">Editar</button><button data-del="${n.id}" type="button" aria-label="Eliminar">✕</button></div></li>`).join(''):'<p class="empty">Usa la herramienta Nota para dejar observaciones sobre la escena.</p>';
   $('wtList').innerHTML=S.wit.length?S.wit.map(w=>`<li><span class="num w">T${w.n}</span><div><p><b>Testigo ${w.n}</b>${w.desc?' · '+esc(w.desc):''}</p><small>Ojos a ${(w.eye||S.eye).toFixed(2)} m · X·Z ${(w.p[0]*S.scale).toFixed(2)} · ${(w.p[2]*S.scale).toFixed(2)} m</small></div><div class="row"><button data-wv="${w.id}" type="button">Ver</button><button data-ew="${w.id}" type="button">Editar</button><button data-del="${w.id}" type="button" aria-label="Eliminar">✕</button></div></li>`).join(''):'<p class="empty">Con la herramienta Testigo, toca el piso donde estaba la persona.</p>';
@@ -493,7 +554,9 @@ document.querySelector('aside').addEventListener('click',e=>{
   if(b.dataset.et){const q=S.ms.find(x=>x.id===+b.dataset.et);if(q)trayForm(q)}
   if(b.dataset.go){const id=+b.dataset.go,it=S.ev.find(x=>x.id===id)||S.ms.find(x=>x.id===id)||S.notes.find(x=>x.id===id);const p=it.p?V(it.p):V(it.a).lerp(V(it.b),.5);exitWit();
     const dir=camera.position.clone().sub(controls.target).setLength(U*14);controls.target.copy(p);camera.position.copy(p).add(dir)}
-  if(b.dataset.ed){const it=S.ev.find(x=>x.id===+b.dataset.ed);evForm(V(it.p),it)}});
+  if(b.dataset.ed){const it=S.ev.find(x=>x.id===+b.dataset.ed);evForm(V(it.p),it)}
+  if(b.dataset.cl){ctlStartLink(+b.dataset.cl)}
+  if(b.dataset.ce){const c=S.ctl.find(x=>x.id===+b.dataset.ce);if(c)ctlForm(c)}});
 
 // ---- dialog ----
 const dlg=$('dlg');let onOk=null;
@@ -507,7 +570,7 @@ function evForm(p,it){
     if(it)Object.assign(it,d);else{const id=S.next++;S.ev.push({id,...d,p:A(p)});undo.push(id)}
     temp.clear();draw();say(it?'Evidencia actualizada.':'Evidencia '+d.n+' fijada.')})}
 
-function dropId(id){for(const k of['ev','ms','notes','wit'])S[k]=S[k].filter(x=>x.id!==id)}
+function dropId(id){for(const k of['ev','ms','notes','wit','ctl'])S[k]=(S[k]||[]).filter(x=>x.id!==id)}
 function noteForm(p,it){ask(it?'Editar anotación':'Nueva anotación',`<label>Texto de la anotación<textarea id="fx" rows="3" maxlength="400" placeholder="ej. Goteo en dirección a la puerta">${it?esc(it.txt):''}</textarea></label>`,()=>{
     const t=$('fx').value.trim();if(!t){temp.clear();return}
     if(it)it.txt=t;else{const id=S.next++;S.notes.push({id,txt:t,p:A(p)});undo.push(id)}temp.clear();draw();say(it?'Anotación actualizada.':'Anotación agregada.')})}
@@ -520,7 +583,7 @@ function witAt(p,w){if(!saved)saved={c:camera.position.clone(),t:controls.target
   const eye=p.clone(),h=(w&&w.eye)||S.eye;eye.y+=h/S.scale;camera.position.copy(eye);controls.target.copy(eye).add(fw);controls.enableZoom=controls.enablePan=false;witCur=w||null;
   hint.textContent='Vista del testigo'+(w?' T'+w.n:'')+' a '+h.toFixed(2)+' m. Arrastra para mirar alrededor y usa Capturar vista para fijarla. Toca otro punto para otro testigo, o Recorrer para salir.'}
 // ---- tools ----
-$('tools').innerHTML=MODOS.map(([k,l])=>`<button type="button" data-m="${k}">${l}</button>`).join('');
+$('tools').innerHTML=MODOS.filter(([k])=>k!=='ctl').map(([k,l])=>`<button type="button" data-m="${k}">${l}</button>`).join('');
 $('tools').addEventListener('click',e=>{const b=e.target.closest('button');if(b)setMode(b.dataset.m)});
 function setMode(k){mode=k;pend=null;temp.clear();if(k==='walk')enterWalk();else exitWalk();
   for(const b of $('tools').children)b.setAttribute('aria-pressed',b.dataset.m===k);
@@ -546,6 +609,9 @@ renderer.domElement.addEventListener('pointerup',e=>{
     ask('Calibrar escala',`<label>Distancia real entre los dos puntos (metros)<input id="fr" type="number" step="0.001" min="0.001" inputmode="decimal" placeholder="ej. 1.00"></label><label>Altura de ojos del testigo (metros)<input id="fe" type="number" step="0.01" min="0.5" value="${S.eye}"></label>`,()=>{
       const r=parseFloat($('fr').value),ey=parseFloat($('fe').value);if(ey>0)S.eye=ey;
       if(!(r>0)){draw();return}S.scale=r/md;draw();say('Escala calibrada. Todas las medidas se actualizaron.')});setMode('orbit');return}
+  if(mode==='ctl'){const c=S.ctl.find(x=>x.id===ctlLink);ctlLink=null;setMode('orbit');if(!c)return;c.a=A(a);c.b=A(b);draw();
+    const e=ctlErr(c);logEv('Control vinculado al modelo','C'+c.n+' '+(c.desc||'')+': instrumento '+c.real.toFixed(3)+' m, modelo '+e.model.toFixed(3)+' m, diferencia '+(e.d*100).toFixed(1)+' cm');
+    say('Control C'+c.n+': diferencia '+(e.d>=0?'+':'')+(e.d*100).toFixed(1)+' cm ('+e.pct.toFixed(1)+' %).');return}
   const id=S.next++,q={id,kind:mode==='tray'?'tray':'dist',a:A(a),b:A(b)};if(q.kind==='tray')q.inc=5;S.ms.push(q);undo.push(id);draw();setMode(mode);if(q.kind==='tray')trayForm(q)});
 
 // ---- caminar y VR sin casco ----
@@ -778,6 +844,10 @@ window.a3OnCapture=(r,err)=>{if(!r){const t=err||'Captura cancelada.';psay(t);rs
   rsay((r.kind==='scan'?'Escaneo sellado':'Captura guardada')+' · huella '+r.sha256.slice(0,12)+'…');if(!$('reg').hidden||r.kind==='scan')showView('vreg');else openForMeasure(r)};
 function needAR(){if(!NATIVE){rsay('La medición AR y el escaneo 3D funcionan en la app Android.');return false}let i={};try{i=JSON.parse(A3.info())}catch(e){}
   if(i.arcore&&!String(i.arcore).startsWith('SUPPORTED')&&!String(i.arcore).startsWith('UNKNOWN')){rsay('Este teléfono no es compatible con ARCore.');return false}return true}
+$('rtag').addEventListener('click',async()=>{try{const b=new Uint8Array(await (await fetch('a3des_marcadores_10cm.pdf')).arrayBuffer());
+  if(NATIVE){let s='';for(let i=0;i<b.length;i+=32768)s+=String.fromCharCode.apply(null,b.subarray(i,i+32768));const path=A3.saveFile('a3des_marcadores_10cm.pdf','application/pdf',btoa(s));
+    rsay(path?'Hoja guardada en '+path+'. Imprímela al 100 % y verifica la regla de 10 cm.':'No se pudo guardar la hoja.')}
+  else{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([b],{type:'application/pdf'}));a.download='a3des_marcadores_10cm.pdf';a.click();rsay('Imprímela al 100 % y verifica la regla de 10 cm.')}}catch(e){rsay('No se pudo abrir la hoja de marcadores.')}});
 $('rar').addEventListener('click',()=>{if(needAR())A3.arMeasure(JSON.stringify(capCtx()))});
 $('rscan').addEventListener('click',()=>{if(needAR())A3.scan(JSON.stringify({...capCtx(),plano:'Escaneo 3D'}))});
 function nativeCap(kind){return e=>{if(NATIVE){e.preventDefault();doCap(kind)}}}
@@ -877,7 +947,7 @@ function initSec(){const s=secRead();if(!s)return;renderSec();
 function rep3d(rows){const vs=rows.filter(x=>x.r.kind==='visor');let h='';
   h+=vs.length?`<p>Vistas capturadas en el visor 3D (cada una sellada con huella SHA-256${NATIVE?' y firma digital':''}; ver detalle en la sección 4):</p><div class="vg">${vs.map(({r,i,st})=>`<figure>${r.url?`<img src="${esc(r.url)}">`:''}<figcaption><b>N° ${i}</b> · ${esc(r.visor?r.visor.vista:'')} · ${esc(fdate(r.time))}<br>${esc(r.visor?r.visor.modelo:'')} · <span class="${st==='Íntegro'?'ok':'bad'}">${esc(st)}</span></figcaption></figure>`).join('')}</div>`:'<p>Sin vistas capturadas del visor 3D para este caso.</p>';
   const tag=$('tag').textContent||'';
-  if(S.sceneId==='demo'||!(S.ev.length+S.ms.length+S.notes.length+S.wit.length))return h+'<p class="mut">No hay una escena del caso con marcas abierta en el visor.</p>';
+  if(!sceneOpen())return h+'<p class="mut">No hay una escena del caso con marcas abierta en el visor.</p>';
   const tr=S.ms.filter(q=>q.kind==='tray'),ds=S.ms.filter(q=>q.kind==='dist');
   h+=`<p><b>Escena abierta en el visor:</b> ${esc(tag)} · escala ${S.scale===1?'1:1 (se asume el modelo en metros)':'calibrada × '+S.scale.toFixed(4)}. Coordenadas X·Y·Z en metros, origen al centro del modelo sobre el piso, Y vertical.</p>`;
   if(S.ev.length)h+=`<table class="t"><tr><th>N°</th><th>Tipo</th><th>Descripción</th><th>X · Y · Z (m)</th></tr>${[...S.ev].sort((a,b)=>a.n-b.n).map(e=>`<tr><td>${e.n}</td><td>${esc(e.tipo)}</td><td>${esc(e.desc||'')}</td><td>${pos(e.p)}</td></tr>`).join('')}</table>`;
@@ -885,16 +955,19 @@ function rep3d(rows){const vs=rows.filter(x=>x.r.kind==='visor');let h='';
   if(tr.length)h+=`<table class="t"><tr><th>Trayectoria</th><th>Elevación</th><th>Azimut</th><th>Largo</th><th>Incertidumbre</th></tr>${tr.map((q,k)=>{const t=traj(q);return`<tr><td>${k+1}${q.desc?' · '+esc(q.desc):''}</td><td>${t.el}°</td><td>${t.az}°</td><td>${t.len}</td><td>${q.inc>0?'±'+q.inc+'° (±'+fmt(t.r)+' en el origen)':'no indicada'}</td></tr>`}).join('')}</table><p class="mut">Azimut medido en el plano horizontal desde el eje −Z del modelo (no es el norte geográfico salvo que el modelo esté orientado). El cono de incertidumbre abarca las trayectorias compatibles con el error angular indicado.</p>`;
   if(S.wit.length)h+=`<table class="t"><tr><th>Testigo</th><th>Altura de ojos</th><th>Posición X · Y · Z (m)</th><th>Descripción</th></tr>${S.wit.map(w=>`<tr><td>T${w.n}</td><td>${(w.eye||S.eye).toFixed(2)} m</td><td>${pos(w.p)}</td><td>${esc(w.desc||'')}</td></tr>`).join('')}</table>`;
   if(S.notes.length)h+=`<table class="t"><tr><th>Anotación</th><th>X · Y · Z (m)</th></tr>${S.notes.map(n=>`<tr><td>${esc(n.txt)}</td><td>${pos(n.p)}</td></tr>`).join('')}</table>`;
+  const C=S.ctl||[],st=ctlStats();
+  if(C.length){h+=`<p><b>Control de precisión con instrumento externo.</b> ${st?`Con ${st.n} medida${st.n>1?'s':''} vinculada${st.n>1?'s':''} al modelo, el error medio es ${cm(st.mae)}, el RMS ${cm(st.rms)} y el máximo ${cm(st.max)} (${st.pct.toFixed(2)} % promedio).`:'Las medidas aún no están vinculadas al modelo.'}</p>
+    <table class="t"><tr><th>Control</th><th>Instrumento</th><th>Medida del instrumento</th><th>Medida en el modelo</th><th>Diferencia</th></tr>${C.map(c=>{const e=c.a&&c.b?ctlErr(c):null;return`<tr><td>C${c.n}${c.desc?' · '+esc(c.desc):''}</td><td>${esc(c.inst||'')}${c.serie?' N° '+esc(c.serie):''}${c.fecha?'<br>'+esc(fdate(c.fecha)):''}</td><td>${c.real.toFixed(3)} m</td><td>${e?e.model.toFixed(3)+' m':'sin vincular'}</td><td>${e?(e.d>=0?'+':'')+cm(e.d)+' ('+e.pct.toFixed(1)+' %)':''}</td></tr>`}).join('')}</table>`}
   return h}
 // ---- informe pericial (v0.9; ver docs/informe-pericial.md) ----
-const WEB_VER='0.11';
+const WEB_VER='0.12';
 function appInfo(){let i={};try{if(NATIVE)i=JSON.parse(A3.info())}catch(e){}return i}
 function appVer(){return appInfo().version||WEB_VER}
 const evKey=v=>String(v==null?'':v).trim();
 const evSort=(a,b)=>(+a||0)-(+b||0)||String(a).localeCompare(String(b));
 const sc=p=>Array.isArray(p)?p.map(v=>+(v*S.scale).toFixed(4)):null;
 const kindName=r=>({video:'Video',scan:'Escaneo 3D',visor:'Vista del visor 3D'}[r.kind]||(r.ar?'Fotografía con medición AR':'Fotografía'));
-function sceneOpen(){return S.sceneId!=='demo'&&(S.ev.length+S.ms.length+S.notes.length+S.wit.length)>0}
+function sceneOpen(){return S.sceneId!=='demo'&&(S.ev.length+S.ms.length+S.notes.length+S.wit.length+(S.ctl||[]).length)>0}
 // Reúne y verifica todo lo del caso activo: lo usan el informe PDF y la exportación JSON.
 async function repData(){
   const R=allReg().slice().reverse();let okN=0,sigN=0,sigOk=0;
@@ -1020,7 +1093,10 @@ function cartiyaJSON(D){const {rows,okN,sigN,sigOk,lsg,KEY,lv,L,nat,info,ver,now
       distancias:ds.map(q=>{const a=V(q.a),b=V(q.b);return{desde:sc(q.a),hasta:sc(q.b),metros:+(a.distanceTo(b)*S.scale).toFixed(4),horizontal_m:+(Math.hypot(b.x-a.x,b.z-a.z)*S.scale).toFixed(4),desnivel_m:+(Math.abs(b.y-a.y)*S.scale).toFixed(4)}}),
       trayectorias:tr.map((q,k)=>{const t=traj(q);return{n:k+1,origen:sc(q.a),impacto:sc(q.b),elevacion_grados:+t.el,azimut_grados:+t.az,largo_m:+(V(q.a).distanceTo(V(q.b))*S.scale).toFixed(4),incertidumbre_grados:q.inc>0?+q.inc:null,radio_en_origen_m:q.inc>0?+(t.r*S.scale).toFixed(4):null,descripcion:q.desc||''}}),
       testigos:S.wit.map(w=>({n:w.n,posicion_m:sc(w.p),altura_ojos_m:+(w.eye||S.eye),descripcion:w.desc||''})),
-      anotaciones:S.notes.map(n=>({texto:n.txt,posicion_m:sc(n.p)}))}}
+      anotaciones:S.notes.map(n=>({texto:n.txt,posicion_m:sc(n.p)})),
+      controles:(S.ctl||[]).map(c=>{const e=c.a&&c.b?ctlErr(c):null;return{n:c.n,descripcion:c.desc||'',instrumento:c.inst||'',serie:c.serie||'',fecha:c.fecha||'',medida_instrumento_m:c.real,
+        medida_modelo_m:e?+e.model.toFixed(4):null,diferencia_m:e?+e.d.toFixed(4):null,desde:c.a?sc(c.a):null,hasta:c.b?sc(c.b):null,observacion:c.obs||''}}),
+      precision:ctlStats()}}
   const mf=P.filter(p=>p.ms.length&&(!p.meta||p.meta.caseId===CUR.id)).map(p=>({imagen:p.name,metodo:p.rect?'rectificacion':p.ref?'referencia':'sin_escala',
     referencia:p.rect?{ancho_m:+p.rect.W,alto_m:+p.rect.H}:p.ref?{largo_m:+p.ref.len}:null,medidas_m:p.ms.map(m=>{cur=p;const v=meas(m.a,m.b);return v==null?null:+v.toFixed(4)})}));
   cur=keepCur;

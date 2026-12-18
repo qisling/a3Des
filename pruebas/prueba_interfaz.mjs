@@ -152,6 +152,19 @@ console.log('Interfaz con puente A3 simulado:');
   ok(nom && JSON.parse(Buffer.from(files[nom], 'base64').toString('utf8')).esquema === 'a3des-cartiya-v1', 'JSON guardado con A3.saveFile');
   await page.click('#vreg'); await page.waitForTimeout(200);
   ok(await page.$eval('#reg', el => !el.hidden), 'Registro abre con el puente');
+  // medidas de control con instrumento externo (v0.12)
+  await page.click('#v3d'); await page.waitForTimeout(800);
+  await page.click('#ctAdd'); await page.fill('#cd', 'Puerta'); await page.fill('#cr', '0.912'); await page.click('#dok'); await page.waitForTimeout(200);
+  await page.evaluate(() => document.querySelector('#tools [data-m=orbit]').click());
+  ok(/0\.912 m/.test(await page.textContent('#ctList')), 'medida de control ingresada a mano');
+  const csv = 'Nombre;Distancia [mm]\nMesa;1200\nMuro;5998\n';
+  await page.setInputFiles('#ctCsv', { name: 'disto.csv', mimeType: 'text/csv', buffer: Buffer.from(csv) });
+  await page.waitForTimeout(200);
+  ok(/2 medidas/.test(await page.textContent('#dbody')) && await page.$eval('#cu', el => el.value) === 'mm', 'CSV del medidor: detecta columna y unidad (mm)');
+  await page.click('#dok'); await page.waitForTimeout(200);
+  ok(/1\.200 m/.test(await page.textContent('#ctList')) && /5\.998 m/.test(await page.textContent('#ctList')), 'CSV importado y convertido a metros');
+  const files2 = await page.evaluate(() => window.__files);
+  ok(Object.keys(files2).length >= 1, 'exportaciones disponibles tras los controles');
   ok(errores.length === 0, 'sin errores de página' + (errores.length ? ':\n      ' + errores.join('\n      ') : ''));
   await ctx.close();
 }

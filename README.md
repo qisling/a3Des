@@ -26,6 +26,10 @@ Todas las funciones pasan pruebas automáticas (unitarias, estación e interfaz 
 - Visor 3D (glb, obj, ply) con evidencias, distancias, trayectorias, vista de testigo y VR.
 - Detección de capacidades del equipo (ARCore).
 
+## v0.12
+- Medidas de control con instrumento externo (Leica DISTO u otro, manual o CSV) para verificar y calibrar la escala: [docs/medidas-externas.md](docs/medidas-externas.md).
+- Estación: fotos de cámara externa, marcadores AprilTag de escala y exportación E57 ([estacion/LEEME.md](estacion/LEEME.md)).
+
 ## v0.4
 - Medición AR en vivo (ARCore, con profundidad si el equipo la tiene) guardada como foto con huella.
 - Escaneo 3D guiado con poses métricas e intrínsecos de cámara.

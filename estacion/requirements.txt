@@ -2,3 +2,5 @@ pycolmap>=4.0
 numpy
 pillow
 cryptography
+opencv-python-headless>=4.8
+pye57
