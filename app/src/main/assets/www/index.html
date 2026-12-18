@@ -960,7 +960,7 @@ function rep3d(rows){const vs=rows.filter(x=>x.r.kind==='visor');let h='';
     <table class="t"><tr><th>Control</th><th>Instrumento</th><th>Medida del instrumento</th><th>Medida en el modelo</th><th>Diferencia</th></tr>${C.map(c=>{const e=c.a&&c.b?ctlErr(c):null;return`<tr><td>C${c.n}${c.desc?' · '+esc(c.desc):''}</td><td>${esc(c.inst||'')}${c.serie?' N° '+esc(c.serie):''}${c.fecha?'<br>'+esc(fdate(c.fecha)):''}</td><td>${c.real.toFixed(3)} m</td><td>${e?e.model.toFixed(3)+' m':'sin vincular'}</td><td>${e?(e.d>=0?'+':'')+cm(e.d)+' ('+e.pct.toFixed(1)+' %)':''}</td></tr>`}).join('')}</table>`}
   return h}
 // ---- informe pericial (v0.9; ver docs/informe-pericial.md) ----
-const WEB_VER='0.12.1';
+const WEB_VER='0.12.2';
 function appInfo(){let i={};try{if(NATIVE)i=JSON.parse(A3.info())}catch(e){}return i}
 function appVer(){return appInfo().version||WEB_VER}
 const evKey=v=>String(v==null?'':v).trim();

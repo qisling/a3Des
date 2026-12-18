@@ -10,8 +10,8 @@ android {
         applicationId = "cl.a3des.app"
         minSdk = 24
         targetSdk = 34
-        versionCode = 13
-        versionName = "0.12.1"
+        versionCode = 14
+        versionName = "0.12.2"
     }
     signingConfigs {
         getByName("debug") {

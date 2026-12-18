@@ -137,50 +137,36 @@ class MainActivity : FragmentActivity() {
     }
 
     @SuppressLint("SetJavaScriptEnabled")
-    override fun onSaveInstanceState(out: Bundle) {
-        super.onSaveInstanceState(out)
-        out.putString("pendingExtra", pendingExtra.toString()); out.putString("pendingKind", pendingKind)
-        pendingFile?.let { out.putString("pendingFile", it.name) }
-    }
+    private lateinit var rootView: FrameLayout
 
-    override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
-        savedInstanceState?.let { b ->
-            try { pendingExtra = JSONObject(b.getString("pendingExtra") ?: "{}") } catch (_: Exception) { }
-            pendingKind = b.getString("pendingKind") ?: ""
-            b.getString("pendingFile")?.let { pendingFile = File(File(filesDir, "captures"), it) }
-        }
-        WebView.setWebContentsDebuggingEnabled(Sec.debug(this))
-        Sec.applyWindow(this)
-        loader = WebViewAssetLoader.Builder()
-            .addPathHandler("/assets/", WebViewAssetLoader.AssetsPathHandler(this))
-            .addPathHandler("/files/", WebViewAssetLoader.InternalStoragePathHandler(this, capDir))
-            .build()
-
-        web = WebView(this)
-        lockView = buildLockView()
-        setContentView(FrameLayout(this).apply {
-            addView(web, FrameLayout.LayoutParams(-1, -1))
-            addView(lockView, FrameLayout.LayoutParams(-1, -1))
-        })
-        lockView.visibility = View.GONE
-        with(web.settings) {
+    @SuppressLint("SetJavaScriptEnabled")
+    private fun newWeb(): WebView {
+        val w = WebView(this)
+        with(w.settings) {
             javaScriptEnabled = true
             domStorageEnabled = true
             mediaPlaybackRequiresUserGesture = false
             allowFileAccess = false
             setGeolocationEnabled(true)
         }
-        web.webViewClient = object : WebViewClient() {
+        w.webViewClient = object : WebViewClient() {
             override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? =
                 loader.shouldInterceptRequest(request.url)
+
+            override fun onRenderProcessGone(view: WebView, detail: android.webkit.RenderProcessGoneDetail): Boolean {
+                // EMUI y otros sistemas pueden matar el proceso de la interfaz por memoria (p. ej. con la cámara abierta).
+                // Sin esto Android cierra toda la app; así solo se recarga la interfaz. Los datos nativos no se pierden.
+                CrashLog.note(this@MainActivity, "Proceso de la interfaz terminado (crash=${detail.didCrash()}); se recargó.")
+                runOnUiThread { rebuildWeb(view) }
+                return true
+            }
 
             override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
                 if (request.url.host == "appassets.androidplatform.net") return false
                 return try { startActivity(Intent(Intent.ACTION_VIEW, request.url)); true } catch (e: Exception) { true }
             }
         }
-        web.webChromeClient = object : WebChromeClient() {
+        w.webChromeClient = object : WebChromeClient() {
             override fun onShowFileChooser(view: WebView, cb: ValueCallback<Array<Uri>>, params: FileChooserParams): Boolean {
                 fileCb?.onReceiveValue(null)
                 fileCb = cb
@@ -193,7 +179,48 @@ class MainActivity : FragmentActivity() {
                 callback.invoke(origin, true, false)
             }
         }
-        web.addJavascriptInterface(Bridge(), "A3")
+        w.addJavascriptInterface(Bridge(), "A3")
+        return w
+    }
+
+    private fun rebuildWeb(dead: WebView) {
+        if (dead !== web) return
+        try { rootView.removeView(dead); dead.destroy() } catch (_: Exception) { }
+        web = newWeb()
+        rootView.addView(web, 0, FrameLayout.LayoutParams(-1, -1))
+        web.loadUrl("$host/assets/www/index.html")
+        Toast.makeText(this, "La interfaz se recargó por falta de memoria. Tus capturas están guardadas.", Toast.LENGTH_LONG).show()
+    }
+
+    override fun onSaveInstanceState(out: Bundle) {
+        super.onSaveInstanceState(out)
+        out.putString("pendingExtra", pendingExtra.toString()); out.putString("pendingKind", pendingKind)
+        pendingFile?.let { out.putString("pendingFile", it.name) }
+    }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        CrashLog.install(applicationContext)
+        savedInstanceState?.let { b ->
+            try { pendingExtra = JSONObject(b.getString("pendingExtra") ?: "{}") } catch (_: Exception) { }
+            pendingKind = b.getString("pendingKind") ?: ""
+            b.getString("pendingFile")?.let { pendingFile = File(File(filesDir, "captures"), it) }
+        }
+        WebView.setWebContentsDebuggingEnabled(Sec.debug(this))
+        Sec.applyWindow(this)
+        loader = WebViewAssetLoader.Builder()
+            .addPathHandler("/assets/", WebViewAssetLoader.AssetsPathHandler(this))
+            .addPathHandler("/files/", WebViewAssetLoader.InternalStoragePathHandler(this, capDir))
+            .build()
+
+        web = newWeb()
+        lockView = buildLockView()
+        rootView = FrameLayout(this).apply {
+            addView(web, FrameLayout.LayoutParams(-1, -1))
+            addView(lockView, FrameLayout.LayoutParams(-1, -1))
+        }
+        setContentView(rootView)
+        lockView.visibility = View.GONE
         // Migra los metadatos antiguos (texto plano) a cifrado antes de cargar la interfaz.
         thread {
             migrated = try { synchronized(io) { Vault.migrate(capDir, a3Data) } } catch (_: Exception) { 0 }
@@ -201,6 +228,21 @@ class MainActivity : FragmentActivity() {
         }
 
         ensurePerms(arrayOf(Manifest.permission.CAMERA, Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)) {}
+        CrashLog.pending(this)?.let { txt -> showCrash(txt) }
+    }
+
+    private fun showCrash(txt: String) {
+        val tv = android.widget.TextView(this).apply { text = txt; textSize = 11f; setTextIsSelectable(true); setPadding(40, 20, 40, 20) }
+        android.app.AlertDialog.Builder(this)
+            .setTitle("a3Des se cerró inesperadamente")
+            .setMessage("Copia este detalle y envíalo para corregir el error:")
+            .setView(android.widget.ScrollView(this).apply { addView(tv) })
+            .setPositiveButton("Copiar") { _, _ ->
+                (getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager).setPrimaryClip(ClipData.newPlainText("a3Des falla", txt))
+                Toast.makeText(this, "Copiado", Toast.LENGTH_SHORT).show(); CrashLog.clear(this)
+            }
+            .setNegativeButton("Cerrar") { _, _ -> CrashLog.clear(this) }
+            .show()
     }
 
     private fun has(p: String) = ContextCompat.checkSelfPermission(this, p) == PackageManager.PERMISSION_GRANTED
@@ -296,7 +338,7 @@ class MainActivity : FragmentActivity() {
 
     private fun sha256(f: File): String = Integrity.sha256(f)
 
-    private fun js(code: String) = web.post { web.evaluateJavascript(code, null) }
+    private fun js(code: String) = web.post { try { web.evaluateJavascript(code, null) } catch (_: Exception) { } }
 
     private fun safe(name: String): File? {
         val f = File(capDir, name)

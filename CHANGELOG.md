@@ -2,6 +2,10 @@
 
 Formato: versión · fecha · cambios. Ninguna versión cambia el formato de los datos sin migración: lo capturado con versiones anteriores sigue funcionando y verificándose.
 
+## 0.12.2 · 18-12-2026 · Estabilidad
+- La interfaz (WebView) ahora sobrevive a que el sistema mate su proceso por memoria (frecuente en EMUI con la cámara abierta): se recarga sola en vez de cerrar toda la app.
+- Registro de fallas: si la app se cierra inesperadamente, al volver a abrirla muestra el detalle técnico con un botón para copiarlo.
+
 ## 0.12.1 · 18-12-2026 · Cámara integrada
 - **Corrección:** al tomar fotos, la app abría la cámara del sistema y en equipos Huawei (EMUI) el sistema cerraba a3Des, perdiendo la foto. Ahora a3Des usa su **propia cámara** (CameraX): no sale de la app, permite **varias fotos o videos seguidos**, enfoque al tocar, zoom con pellizco, flash o linterna y video Full HD con audio (si se concede el permiso). Si la cámara integrada fallara, vuelve sola a la cámara del sistema.
 - La app guarda el contexto de la captura (caso, plano, evidencia) si el sistema la reinicia.
