@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 108 108" width="512" height="512">
+<defs>
+<radialGradient id="bg" cx="54" cy="40" r="80" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#2a2c33"/><stop offset="1" stop-color="#121318"/></radialGradient>
+<radialGradient id="fire" cx="54" cy="63" r="9" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#ffd27a"/><stop offset=".45" stop-color="#e8962e" stop-opacity=".85"/><stop offset="1" stop-color="#e8962e" stop-opacity="0"/></radialGradient>
+<linearGradient id="col" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#b9ad94"/><stop offset=".55" stop-color="#f3ede0"/><stop offset="1" stop-color="#cfc4ad"/></linearGradient>
+<linearGradient id="band" x1="28" y1="0" x2="80" y2="0" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#b3a78e"/><stop offset=".5" stop-color="#efe8d9"/><stop offset="1" stop-color="#b3a78e"/></linearGradient>
+</defs>
+<rect width="108" height="108" fill="url(#bg)"/>
+<path d="M36,36 L72,36 L72,70 L36,70 Z" fill="#1b1c21"/>
+<circle cx="54" cy="61" r="10" fill="url(#fire)"/>
+<path d="M54,53.5 C55,56.5 57.6,58.6 57.6,61.6 A3.6,3.6 0 0 1 50.4,61.6 C50.4,59.6 51.6,58.4 52.4,57.2 C52.6,58.4 53.2,59 53.8,59.2 C53.6,57.4 53.6,55.4 54,53.5 Z" fill="#ffd27a"/>
+<rect x="31.5" y="36" width="4" height="34" fill="url(#col)"/>
+<rect x="42.5" y="37" width="6" height="34.5" fill="url(#col)"/>
+<rect x="59.5" y="37" width="6" height="34.5" fill="url(#col)"/>
+<rect x="72.5" y="36" width="4" height="34" fill="url(#col)"/>
+<path d="M29,27 Q54,31 79,27 L79,28.6 Q54,32.6 29,28.6 Z" fill="#f3ede0"/>
+<path d="M28,29.5 Q54,34 80,29.5 L80,35 Q54,39.5 28,35 Z" fill="url(#band)"/>
+<path d="M27,69.5 Q54,74 81,69.5 L81,73.5 Q54,78 27,73.5 Z" fill="url(#band)"/>
+<path d="M24,74.5 Q54,79.5 84,74.5 L84,79 Q54,84 24,79 Z" fill="#cfc4ad"/>
+<path d="M38,79.4 Q48,80.6 57,79.6 Q64,79 71,79.4" stroke="#a99d84" stroke-width=".5" fill="none"/>
+</svg>
