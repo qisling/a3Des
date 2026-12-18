@@ -118,12 +118,14 @@ object Signer {
     }
 
     /** Verifica con la clave pública indicada (PEM o Base64 DER) o, si es null, con la del equipo. */
-    fun verify(msg: String, sigB64: String, pub: PublicKey? = null): Boolean = try {
+    fun verify(msg: String, sigB64: String, pub: PublicKey? = null): Boolean {
         val k = pub ?: (if (load()) pubKey else null) ?: return false
-        val s = Signature.getInstance("SHA256withECDSA")
-        s.initVerify(k); s.update(msg.toByteArray(Charsets.UTF_8))
-        s.verify(Base64.decode(sigB64, Base64.NO_WRAP))
-    } catch (_: Exception) { false }
+        return try {
+            val s = Signature.getInstance("SHA256withECDSA")
+            s.initVerify(k); s.update(msg.toByteArray(Charsets.UTF_8))
+            s.verify(Base64.decode(sigB64, Base64.NO_WRAP))
+        } catch (_: Exception) { false }
+    }
 
     fun parsePub(b64: String): PublicKey? = try {
         KeyFactory.getInstance("EC").generatePublic(X509EncodedKeySpec(Base64.decode(b64, Base64.DEFAULT)))
