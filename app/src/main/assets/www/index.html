@@ -265,8 +265,8 @@ header{padding-top:max(14px,env(safe-area-inset-top))}
   </div>
   <div class="card">
     <h2>Informe</h2>
-    <p class="note">Genera un informe con los datos del caso, el protocolo, cada captura con su huella y su verificación, las mediciones y la bitácora completa. En el teléfono se abre el diálogo para guardar como PDF o imprimir.</p>
-    <div class="bar"><button type="button" id="rep" class="ok" style="background:var(--co);color:#fff;border:0">Generar informe PDF</button></div>
+    <p class="note">Informe pericial con portada, índice, resumen de integridad, kárdex fotográfico por evidencia, mediciones AR, escaneos 3D, reconstrucción 3D y anexos de huellas, firmas, bitácora y clave pública. En el teléfono se abre el diálogo para guardar como PDF o imprimir. <b>Exportar datos (JSON)</b> entrega lo mismo en formato estructurado para CartiYA! u otros sistemas.</p>
+    <div class="bar"><button type="button" id="rep" class="ok" style="background:var(--co);color:#fff;border:0">Generar informe PDF</button><button type="button" id="repjson">Exportar datos (JSON)</button></div>
     <p class="note" id="repmsg"></p>
   </div>
   <div class="card">
@@ -822,7 +822,7 @@ function renderCase(){
   renderProt();renderLog();updSub()}
 $('clist').addEventListener('click',e=>{const b=e.target.closest('[data-cid]');if(b)setCase(CASES.find(c=>c.id===b.dataset.cid))});
 $('cnew').addEventListener('click',()=>{const c={id:'c'+Date.now().toString(36),creado:localISO(new Date())};CASES.unshift(c);saveCases();setCase(c);
-  logEv('Caso creado','Apertura del registro digital en a3Des 0.6',c.id);$('cf_titulo')?.focus()});
+  logEv('Caso creado','Apertura del registro digital en a3Des '+appVer(),c.id);$('cf_titulo')?.focus()});
 $('cform').addEventListener('change',e=>{const k=e.target.id.replace('cf_','');if(!CUR)return;const old=CUR[k]||'',v=e.target.value;if(old===v)return;
   CUR[k]=v;saveCases();const l=(CF.find(x=>x[0]===k)||[])[1]||k;logEv('Datos del caso',l+': '+(old?'«'+old+'» → ':'')+'«'+v+'»');updSub();
   $('clist').querySelector(`[data-cid="${CUR.id}"]`)&&($('clist').querySelector(`[data-cid="${CUR.id}"]`).textContent=caseName(CUR))});
@@ -879,30 +879,80 @@ function rep3d(rows){const vs=rows.filter(x=>x.r.kind==='visor');let h='';
   if(S.wit.length)h+=`<table class="t"><tr><th>Testigo</th><th>Altura de ojos</th><th>Posición X · Y · Z (m)</th><th>Descripción</th></tr>${S.wit.map(w=>`<tr><td>T${w.n}</td><td>${(w.eye||S.eye).toFixed(2)} m</td><td>${pos(w.p)}</td><td>${esc(w.desc||'')}</td></tr>`).join('')}</table>`;
   if(S.notes.length)h+=`<table class="t"><tr><th>Anotación</th><th>X · Y · Z (m)</th></tr>${S.notes.map(n=>`<tr><td>${esc(n.txt)}</td><td>${pos(n.p)}</td></tr>`).join('')}</table>`;
   return h}
-// ---- informe ----
-$('rep').addEventListener('click',async()=>{if(!CUR){$('repmsg').textContent='Primero crea o elige un caso.';return}
-  $('repmsg').textContent='Verificando archivos y bitácora…';
-  const R=allReg().slice().reverse(),now=new Date(),keepCur=cur;let okN=0;
-  let sigN=0,sigOk=0;
-  const rows=R.map((r,i)=>{let st='Importado: huella calculada al importar',sg=null;if(r.origen==='a3Des'&&NATIVE){const h=A3.verify(r.name);const ok=h&&h===r.sha256;if(ok)okN++;st=ok?'Íntegro':h?'HUELLA NO COINCIDE':'Archivo no encontrado';
+// ---- informe pericial (v0.9; ver docs/informe-pericial.md) ----
+const WEB_VER='0.9';
+function appInfo(){let i={};try{if(NATIVE)i=JSON.parse(A3.info())}catch(e){}return i}
+function appVer(){return appInfo().version||WEB_VER}
+const evKey=v=>String(v==null?'':v).trim();
+const evSort=(a,b)=>(+a||0)-(+b||0)||String(a).localeCompare(String(b));
+const sc=p=>Array.isArray(p)?p.map(v=>+(v*S.scale).toFixed(4)):null;
+const kindName=r=>({video:'Video',scan:'Escaneo 3D',visor:'Vista del visor 3D'}[r.kind]||(r.ar?'Fotografía con medición AR':'Fotografía'));
+function sceneOpen(){return S.sceneId!=='demo'&&(S.ev.length+S.ms.length+S.notes.length+S.wit.length)>0}
+// Reúne y verifica todo lo del caso activo: lo usan el informe PDF y la exportación JSON.
+async function repData(){
+  const R=allReg().slice().reverse();let okN=0,sigN=0,sigOk=0;
+  const rows=R.map((r,i)=>{let st='Importado: huella calculada al importar',sg=null;
+    if(r.origen==='a3Des'&&NATIVE){const h=A3.verify(r.name);const ok=h&&h===r.sha256;if(ok)okN++;st=ok?'Íntegro':h?'HUELLA NO COINCIDE':'Archivo no encontrado';
       sg=sigOf(r);if(sg.estado!=='sin_firma'){sigN++;if(sg.estado==='valida'||sg.estado==='valida_otra')sigOk++}}
     return{r,i:i+1,st,sg}});
   const lsg=logSig(CUR.id);let KEY={};try{if(NATIVE&&A3.sigInfo)KEY=JSON.parse(A3.sigInfo())}catch(e){}
   const lv=await verifyLog(CUR.id),L=readLog(CUR.id);
-  const P2=P.filter(p=>p.ms.length&&(!p.meta||p.meta.caseId===CUR.id));
   const nat=rows.filter(x=>x.r.origen==='a3Des').length;
+  const evs=[...new Set(rows.map(x=>evKey(x.r.evidencia)).filter(Boolean))];
+  const sev=sceneOpen()?S.ev:[];for(const e of sev)if(!evs.includes(evKey(e.n)))evs.push(evKey(e.n));evs.sort(evSort);
+  return{rows,okN,sigN,sigOk,lsg,KEY,lv,L,nat,evs,sev,info:appInfo(),ver:appVer(),now:new Date()}}
+function stCls(st){return st==='Íntegro'?'ok':st.startsWith('Imp')?'':'bad'}
+function fig(x){const r=x.r;return`<figure class="kx"><div class="ph">${(r.kind==='photo'||r.kind==='visor')&&r.url?`<img src="${esc(r.url)}">`:`<span>${r.kind==='video'?'Video':r.kind==='scan'?'Escaneo 3D':'Sin vista'}</span>`}</div>
+  <figcaption><b>Fotografía N° ${x.i}</b> · ${esc(r.plano||kindName(r))}<br>${esc(fdate(r.time))}${r.lat!=null?' · '+(+r.lat).toFixed(5)+', '+(+r.lon).toFixed(5):''}<br>
+  ${r.medidas&&r.medidas.length?'Medición AR: '+r.medidas.map(m=>m.n+') '+m.m.toFixed(3)+' m').join(', ')+'<br>':''}<code>${esc((r.sha256||'').slice(0,24))}…</code> <span class="${stCls(x.st)}">${esc(x.st)}</span>${x.sg&&x.sg.estado!=='sin_firma'?' · firma '+esc(sigWord(x.sg)):''}</figcaption></figure>`}
+function kardex(D){const ph=D.rows.filter(x=>x.r.kind!=='scan');let h='';
+  for(const ev of D.evs){const F=ph.filter(x=>evKey(x.r.evidencia)===ev).sort((a,b)=>PLANOS.indexOf(a.r.plano)-PLANOS.indexOf(b.r.plano)||a.i-b.i);
+    const se=D.sev.find(e=>evKey(e.n)===ev),miss=PLANOS.slice(1).filter(p=>!F.some(x=>x.r.plano===p));
+    h+=`<section class="kb"><h3>Evidencia N° ${esc(ev)}${se?' · '+esc(se.tipo||''):''}</h3>
+    <p class="mut">${se&&se.desc?esc(se.desc)+' · ':''}${se?'Posición en la escena 3D: '+pos(se.p)+' m · ':''}${F.length} imagen(es)${miss.length?' · <span class="bad">Falta: '+miss.join(', ')+'</span>':' · Protocolo de planos completo'}</p>
+    ${F.length?`<div class="kg">${F.map(fig).join('')}</div>`:'<p>Sin fotografías asociadas a esta evidencia.</p>'}</section>`}
+  const G=ph.filter(x=>!evKey(x.r.evidencia)).sort((a,b)=>PLANOS.indexOf(a.r.plano)-PLANOS.indexOf(b.r.plano)||a.i-b.i);
+  if(G.length)h+=`<section class="kb"><h3>Fijación general del sitio</h3><p class="mut">Imágenes sin número de evidencia, ordenadas por plano (general, medio, primer plano, detalle).</p><div class="kg">${G.map(fig).join('')}</div></section>`;
+  return h||'<p>Sin fotografías para este caso.</p>'}
+function repAR(D){const A=D.rows.filter(x=>x.r.ar||x.r.medidas&&x.r.medidas.length);if(!A.length)return'<p>Sin mediciones con realidad aumentada en este caso.</p>';
+  return`<table class="t"><tr><th>Fotografía</th><th>Medidas</th><th>Método</th><th>Fecha y hora</th><th>Estado</th></tr>${A.map(x=>`<tr><td>N° ${x.i}<br><span class="mut">${esc(x.r.name)}</span>${x.r.evidencia?'<br>Ev. N° '+esc(x.r.evidencia):''}</td><td>${(x.r.medidas||[]).map(m=>m.n+') <b>'+m.m.toFixed(3)+' m</b>').join('<br>')||'—'}</td><td>ARCore${x.r.depth?' con sensor de profundidad':' (sin Depth API)'}</td><td>${esc(fdate(x.r.time))}</td><td class="${stCls(x.st)}">${esc(x.st)}</td></tr>`).join('')}</table>
+  <p class="mut">Medición en vivo con ARCore entre puntos anclados a superficies detectadas. La precisión depende del seguimiento y de la textura de la superficie; se recomienda contrastar las medidas críticas con cinta métrica y fotografía con testigo métrico.</p>`}
+function repScan(D){const A=D.rows.filter(x=>x.r.kind==='scan');if(!A.length)return'<p>Sin escaneos 3D en este caso.</p>';
+  return`<table class="t"><tr><th>Paquete</th><th>Contenido</th><th>Control de calidad</th><th>Huella SHA-256</th></tr>${A.map(x=>`<tr><td>N° ${x.i}<br>${esc(x.r.name)}<br><span class="mut">${esc(fdate(x.r.time))}</span></td><td>${x.r.frames||0} fotos con posición métrica ARCore · ${x.r.puntos||0} puntos 3D</td><td>${esc(calTxt(x.r)||'Sin datos (paquete anterior a la v0.7)')}</td><td><code>${esc(x.r.sha256||'')}</code><br><span class="${stCls(x.st)}">${esc(x.st)}</span></td></tr>`).join('')}</table>
+  <p class="mut">Cada paquete ZIP incluye <i>manifest.json</i> con la huella SHA-256 de cada fotograma. La estación de reconstrucción verifica el paquete (y su firma, si se exporta) antes de procesarlo; el modelo resultante es un producto derivado y no reemplaza a las fotografías originales.</p>`}
+function cssStr(s){return'"'+String(s).replace(/[\\"]/g,'\\$&').replace(/[\r\n]+/g,' ').slice(0,90)+'"'}
+function buildReport(D){const {rows,okN,sigN,sigOk,lsg,KEY,lv,L,nat,info,ver,now}=D,keepCur=cur;
+  const P2=P.filter(p=>p.ms.length&&(!p.meta||p.meta.caseId===CUR.id));
   const fld=CF.filter(([k])=>k!=='notas'&&CUR[k]).map(([k,l])=>`<tr><th>${l}</th><td>${esc(k==='fechaHecho'||k==='llegada'?fdate(CUR[k]):CUR[k])}</td></tr>`).join('');
+  const repId=(lv.last||'0'.repeat(16)).slice(0,12).toUpperCase();
+  const ph=rows.filter(x=>x.r.kind==='photo'),arN=rows.filter(x=>x.r.ar).length,scN=rows.filter(x=>x.r.kind==='scan').length,vsN=rows.filter(x=>x.r.kind==='visor').length,vdN=rows.filter(x=>x.r.kind==='video').length;
+  const allOk=okN===nat&&lv.ok&&sigOk===sigN&&!(lsg&&(lsg.invalidas||[]).length);
+  const SEC_=[['s1','1. Antecedentes del caso'],['s2','2. Resumen de integridad'],['s3','3. Metodología y equipo'],['s4','4. Protocolo de fijación fotográfica'],['s5','5. Kárdex fotográfico por evidencia'],['s6','6. Mediciones con realidad aumentada'],['s7','7. Escaneos 3D'],['s8','8. Reconstrucción 3D'],['s9','9. Mediciones sobre imágenes'],
+    ['aA','Anexo A. Registro de capturas y huellas SHA-256'],['aB','Anexo B. Firmas digitales'],['aC','Anexo C. Bitácora completa'],['aD','Anexo D. Clave pública del equipo'],['aE','Anexo E. Datos estructurados (JSON)']];
+  const matrix=D.evs.length?`<table class="t"><tr><th>Evidencia</th>${PLANOS.slice(1).map(p=>`<th>${p}</th>`).join('')}</tr>${D.evs.map(ev=>`<tr><td>N° ${esc(ev)}</td>${PLANOS.slice(1).map(p=>{const n=ph.filter(x=>evKey(x.r.evidencia)===ev&&x.r.plano===p).length;return n?`<td class="ok">${n}</td>`:'<td class="bad">falta</td>'}).join('')}</tr>`).join('')}</table>`:'<p class="mut">Sin números de evidencia asignados.</p>';
   const html=`<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><title>Informe a3Des</title><style>
-  @page{size:letter;margin:16mm 14mm}body{font:10.5pt/1.45 Inter,Arial,sans-serif;color:#111}h1{font:800 20pt Manrope,Arial;margin:0}h1 span{font-weight:200}
-  h2{font:700 12.5pt Arial;margin:18px 0 6px;border-bottom:2px solid #111;padding-bottom:3px}table{width:100%;border-collapse:collapse;margin:4px 0}
-  th,td{border:1px solid #bbb;padding:4px 6px;text-align:left;vertical-align:top}th{background:#f1ede4;width:32%}.t th{width:auto}
-  code{font:8pt monospace;word-break:break-all}.ok{color:#0b6b3a;font-weight:700}.bad{color:#b0141a;font-weight:700}img.th{width:70px;height:52px;object-fit:cover}.vg{display:grid;grid-template-columns:1fr 1fr;gap:8px}.vg figure{margin:0;page-break-inside:avoid}.vg img{width:100%;border:1px solid #bbb}.vg figcaption{font-size:8.5pt;color:#333}
+  @page{size:letter;margin:16mm 14mm 18mm;@bottom-left{content:${cssStr('a3Des · '+caseName(CUR))};font:8pt Arial;color:#555}@bottom-right{content:"Página " counter(page) " de " counter(pages);font:8pt Arial;color:#555}}
+  @page:first{@bottom-left{content:none}@bottom-right{content:none}}
+  body{font:10.5pt/1.45 Inter,Arial,sans-serif;color:#111}h1{font:800 20pt Manrope,Arial;margin:0}h1 span{font-weight:200}
+  h2{font:700 12.5pt Arial;margin:18px 0 6px;border-bottom:2px solid #111;padding-bottom:3px;page-break-after:avoid}h3{font:700 11pt Arial;margin:14px 0 4px;page-break-after:avoid}
+  table{width:100%;border-collapse:collapse;margin:4px 0}th,td{border:1px solid #bbb;padding:4px 6px;text-align:left;vertical-align:top}th{background:#f1ede4;width:32%}.t th{width:auto}
+  code{font:8pt monospace;word-break:break-all}.ok{color:#0b6b3a;font-weight:700}.bad{color:#b0141a;font-weight:700}img.th{width:70px;height:52px;object-fit:cover}
+  .vg{display:grid;grid-template-columns:1fr 1fr;gap:8px}.vg figure{margin:0;page-break-inside:avoid}.vg img{width:100%;border:1px solid #bbb}.vg figcaption{font-size:8.5pt;color:#333}
+  .kg{display:grid;grid-template-columns:1fr 1fr;gap:10px}.kx{margin:0;border:1px solid #bbb;page-break-inside:avoid;break-inside:avoid}.kx .ph{height:62mm;background:#eee;display:flex;align-items:center;justify-content:center}
+  .kx img{width:100%;height:62mm;object-fit:contain;background:#222}.kx figcaption{font-size:8.3pt;padding:4px 6px;line-height:1.35}.kb{page-break-inside:auto}.kb>h3,.kb>p{page-break-after:avoid;break-after:avoid}
   .hd{display:flex;align-items:center;gap:12px;border-bottom:3px solid #111;padding-bottom:8px}.hd img{width:46px;height:46px;border-radius:9px}.mut{color:#555;font-size:9pt}
+  .cov{min-height:230mm;display:flex;flex-direction:column;page-break-after:always}.cov .tt{font:800 22pt Manrope,Arial;margin:34mm 0 4mm;line-height:1.15}.cov .st{font-size:12pt;color:#333;margin-bottom:12mm}
+  .cov table th{width:38%}.seal{margin-top:auto;border:2px solid ${allOk?'#0b6b3a':'#b0141a'};padding:8px 10px;font-size:9.5pt}
+  .toc{list-style:none;padding:0;columns:1}.toc li{padding:3px 0;border-bottom:1px dotted #bbb}.toc a{color:#111;text-decoration:none}.pb{page-break-before:always}
   tr{page-break-inside:avoid}</style></head><body>
-  <div class="hd"><img src="logo.svg" alt=""><div><h1><span>a</span>3D<span>es</span></h1><div>Informe de fijación digital del sitio del suceso</div></div></div>
-  <p class="mut">Generado el ${esc(fdate(localISO(now)))} · a3Des v0.8 · Huella: SHA-256 · Firma: ECDSA P-256</p>
-  <h2>1. Antecedentes del caso</h2><table>${fld||'<tr><td>Sin datos registrados.</td></tr>'}</table>${CUR.notas?`<p><b>Observaciones:</b> ${esc(CUR.notas)}</p>`:''}
-  <h2>2. Resumen de integridad</h2><table>
+  <div class="cov"><div class="hd"><img src="logo.svg" alt=""><div><h1><span>a</span>3D<span>es</span></h1><div>${esc(CUR.unidad||'Fijación digital del sitio del suceso')}</div></div></div>
+  <div class="tt">Informe pericial de fijación digital del sitio del suceso</div><div class="st">${esc(caseName(CUR))}</div>
+  <table>${[['RUC',CUR.ruc],['N° de parte o denuncia',CUR.parte],['Delito o hecho',CUR.delito],['Fecha y hora del hecho',CUR.fechaHecho&&fdate(CUR.fechaHecho)],['Dirección del sitio',[CUR.direccion,CUR.comuna].filter(Boolean).join(', ')],['Perito o investigador a cargo',CUR.perito],['Unidad',CUR.unidad],['Fecha de emisión',fdate(localISO(now))],['Identificador del informe',repId+' (inicio de la huella final de la bitácora)']].filter(x=>x[1]).map(([a,b])=>`<tr><th>${a}</th><td>${esc(b)}</td></tr>`).join('')}</table>
+  <p class="mut" style="margin-top:6mm">Contenido: ${ph.length} fotografías (${arN} con medición AR) · ${vdN} videos · ${scN} escaneos 3D · ${vsN} vistas del visor 3D · ${L.length} registros de bitácora.</p>
+  <div class="seal"><b class="${allOk?'ok':'bad'}">${allOk?'Verificación de integridad conforme':'ATENCIÓN: la verificación detectó diferencias'}</b><br>Archivos íntegros ${okN} de ${nat} · firmas válidas ${sigOk} de ${sigN} · bitácora ${lv.ok?'íntegra ('+lv.n+' registros)':'ROTA en el registro '+lv.at}. Verificado por a3Des v${esc(ver)} al emitir este informe.</div></div>
+  <h2>Índice</h2><ol class="toc">${SEC_.map(([id,t])=>`<li><a href="#${id}">${t}</a></li>`).join('')}</ol>
+  <h2 id="s1">1. Antecedentes del caso</h2><table>${fld||'<tr><td>Sin datos registrados.</td></tr>'}</table>${CUR.notas?`<p><b>Observaciones:</b> ${esc(CUR.notas)}</p>`:''}
+  <h2 id="s2">2. Resumen de integridad</h2><table>
   <tr><th>Archivos capturados con a3Des</th><td>${nat} · íntegros: <span class="${okN===nat?'ok':'bad'}">${okN} de ${nat}</span></td></tr>
   <tr><th>Archivos importados</th><td>${rows.length-nat} (su huella se calculó al importarlos, no en el momento de la toma)</td></tr>
   <tr><th>Bitácora</th><td class="${lv.ok?'ok':'bad'}">${lv.ok?'Íntegra: '+lv.n+' registros encadenados':'ROTA en el registro '+lv.at+' de '+lv.n}</td></tr>
@@ -910,26 +960,78 @@ $('rep').addEventListener('click',async()=>{if(!CUR){$('repmsg').textContent='Pr
   ${lsg?`<tr><th>Firmas de la bitácora</th><td class="${(lsg.invalidas||[]).length?'bad':''}">${esc(logSigText(lsg))}</td></tr>`:''}
   <tr><th>Protección del equipo</th><td>${esc(secSummary())}</td></tr>
   ${lv.ok&&lv.last?`<tr><th>Huella final de la bitácora</th><td><code>${lv.last}</code></td></tr>`:''}</table>
-  <h2>3. Protocolo de fijación fotográfica</h2><table class="t"><tr>${PLANOS.map(p=>`<th>${p}</th>`).join('')}</tr><tr>${PLANOS.map(p=>`<td>${rows.filter(x=>x.r.kind==='photo'&&x.r.plano===p).length} fotos</td>`).join('')}</tr></table>
-  <h2>4. Registro de capturas</h2><table class="t"><tr><th>N°</th><th>Vista</th><th>Archivo y contexto</th><th>Fecha, hora y GPS</th><th>Huella SHA-256 y estado</th></tr>
-  ${rows.map(({r,i,st,sg})=>`<tr><td>${i}</td><td>${(r.kind==='photo'||r.kind==='visor')&&r.url?`<img class="th" src="${esc(r.url)}">`:r.kind==='scan'?'Escaneo 3D':'Video'}</td><td>${esc(r.name)}${r.kind==='visor'?'<br><b>Vista del visor 3D</b>'+(r.visor?': '+esc(r.visor.modelo||'')+' · '+esc(r.visor.vista||''):''):''}${r.kind==='scan'?'<br><b>Paquete de escaneo 3D</b>: '+(r.frames||0)+' fotos con posición'+(calTxt(r)?'<br>'+esc(calTxt(r)):''):''}${r.medidas&&r.medidas.length?'<br><b>Medición AR:</b> '+r.medidas.map(m=>m.n+') '+m.m.toFixed(3)+' m').join(', '):''}<br>${esc(r.plano||'')}${r.evidencia?' · Ev. N° '+esc(r.evidencia):''}<br><span class="mut">${r.origen==='a3Des'?'Capturado en a3Des':'Importado'}${r.device?' · '+esc(r.device):''}</span></td><td>${esc(fdate(r.time))}<br>${r.lat!=null?(+r.lat).toFixed(6)+', '+(+r.lon).toFixed(6)+(r.acc!=null?' (±'+Math.round(r.acc)+' m)':''):'Sin GPS'}</td><td><code>${esc(r.sha256||'')}</code><br><span class="${st==='Íntegro'?'ok':st.startsWith('Imp')?'':'bad'}">${esc(st)}</span>${sg&&sg.estado!=='sin_firma'?`<br>Firma: <span class="${sg.estado.startsWith('valida')?'ok':'bad'}">${esc(sigWord(sg))}</span>`:''}</td></tr>`).join('')||'<tr><td colspan="5">Sin capturas.</td></tr>'}</table>
-  <h2>5. Reconstrucción 3D</h2>${rep3d(rows)}
-  <h2>6. Mediciones sobre imágenes</h2>${P2.length?P2.map(p=>`<p><b>${esc(p.name)}</b> · ${p.rect?'plano rectificado con rectángulo de '+p.rect.W+' × '+p.rect.H+' m':p.ref?'referencia simple de '+mfmt(p.ref.len):'sin escala'}</p><table class="t"><tr><th>N°</th><th>Medida</th></tr>${p.ms.map((m,k)=>`<tr><td>${k+1}</td><td>${mfmt((cur=p,meas(m.a,m.b)))}</td></tr>`).join('')}</table>`).join(''):'<p>Sin mediciones en esta sesión.</p>'}
+  <h2 id="s3">3. Metodología y equipo</h2><table>
+  <tr><th>Equipo de captura</th><td>${esc(info.model||'No informado (generado fuera de la app)')}${info.android?' · Android '+esc(info.android):''}</td></tr>
+  <tr><th>Software</th><td>a3Des v${esc(ver)}</td></tr>
+  <tr><th>Huella de integridad</th><td>SHA-256 calculada en el teléfono al momento de cada captura, sobre el archivo original sin modificar.</td></tr>
+  <tr><th>Firma digital</th><td>ECDSA P-256 con SHA-256; clave no exportable del Android Keystore. Se firma la ficha de cada captura y cada registro de la bitácora.</td></tr>
+  <tr><th>Bitácora</th><td>Registro encadenado: cada entrada incluye la huella de la anterior, de modo que cualquier alteración rompe la cadena desde ese punto.</td></tr>
+  <tr><th>Protocolo fotográfico</th><td>Planos general, medio, primer plano y detalle con testigo métrico, asociados al número de evidencia.</td></tr>
+  <tr><th>Mediciones</th><td>Realidad aumentada (ARCore), rectificación de perspectiva sobre fotografías y medición sobre el modelo 3D calibrado.</td></tr></table>
+  <h2 id="s4">4. Protocolo de fijación fotográfica</h2><table class="t"><tr>${PLANOS.map(p=>`<th>${p}</th>`).join('')}</tr><tr>${PLANOS.map(p=>`<td>${ph.filter(x=>x.r.plano===p).length} fotos</td>`).join('')}</tr></table>
+  <h3>Planos por evidencia</h3>${matrix}
+  <h2 id="s5" class="pb">5. Kárdex fotográfico por evidencia</h2><p class="mut">El número de fotografía coincide con el del Anexo A, donde figura la huella SHA-256 completa.</p>${kardex(D)}
+  <h2 id="s6">6. Mediciones con realidad aumentada</h2>${repAR(D)}
+  <h2 id="s7">7. Escaneos 3D</h2>${repScan(D)}
+  <h2 id="s8">8. Reconstrucción 3D</h2>${rep3d(rows).replace('ver detalle en la sección 4','ver detalle en el Anexo A')}
+  <h2 id="s9">9. Mediciones sobre imágenes</h2>${P2.length?P2.map(p=>`<p><b>${esc(p.name)}</b> · ${p.rect?'plano rectificado con rectángulo de '+p.rect.W+' × '+p.rect.H+' m':p.ref?'referencia simple de '+mfmt(p.ref.len):'sin escala'}</p><table class="t"><tr><th>N°</th><th>Medida</th></tr>${p.ms.map((m,k)=>`<tr><td>${k+1}</td><td>${mfmt((cur=p,meas(m.a,m.b)))}</td></tr>`).join('')}</table>`).join(''):'<p>Sin mediciones en esta sesión.</p>'}
   <p class="mut">Las mediciones sobre una fotografía son válidas solo en el plano de la referencia o del rectángulo usado para rectificar.</p>
-  <h2>7. Bitácora completa</h2><table class="t"><tr><th>#</th><th>Fecha y hora</th><th>Acción</th><th>Detalle</th><th>Huella</th></tr>
+  <h2 id="aA" class="pb">Anexo A. Registro de capturas y huellas SHA-256</h2><table class="t"><tr><th>N°</th><th>Vista</th><th>Archivo y contexto</th><th>Fecha, hora y GPS</th><th>Huella SHA-256 y estado</th></tr>
+  ${rows.map(({r,i,st,sg})=>`<tr><td>${i}</td><td>${(r.kind==='photo'||r.kind==='visor')&&r.url?`<img class="th" src="${esc(r.url)}">`:r.kind==='scan'?'Escaneo 3D':'Video'}</td><td>${esc(r.name)}<br><b>${esc(kindName(r))}</b>${r.kind==='visor'&&r.visor?': '+esc(r.visor.modelo||'')+' · '+esc(r.visor.vista||''):''}${r.kind==='scan'?': '+(r.frames||0)+' fotos con posición':''}<br>${esc(r.plano||'')}${r.evidencia?' · Ev. N° '+esc(r.evidencia):''}<br><span class="mut">${r.origen==='a3Des'?'Capturado en a3Des':'Importado'}${r.device?' · '+esc(r.device):''}</span></td><td>${esc(fdate(r.time))}<br>${r.lat!=null?(+r.lat).toFixed(6)+', '+(+r.lon).toFixed(6)+(r.acc!=null?' (±'+Math.round(r.acc)+' m)':''):'Sin GPS'}</td><td><code>${esc(r.sha256||'')}</code><br><span class="${stCls(st)}">${esc(st)}</span></td></tr>`).join('')||'<tr><td colspan="5">Sin capturas.</td></tr>'}</table>
+  <h2 id="aB">Anexo B. Firmas digitales</h2>${sigN||rows.some(x=>x.r.firma)?`<table class="t"><tr><th>N°</th><th>Archivo</th><th>Firmado el</th><th>Clave</th><th>Estado de la firma</th></tr>${rows.filter(x=>x.r.origen==='a3Des').map(({r,i,sg})=>`<tr><td>${i}</td><td>${esc(r.name)}</td><td>${r.firma&&r.firma.firmadoEn?esc(fdate(r.firma.firmadoEn)):'—'}</td><td><code>${esc(r.firma&&r.firma.clave?String(r.firma.clave).slice(0,16)+'…':'—')}</code></td><td class="${sg&&sg.estado.startsWith('valida')?'ok':sg&&sg.estado==='sin_firma'?'':'bad'}">${esc(sg?sigWord(sg):'no verificada (fuera de la app)')}</td></tr>`).join('')}</table>`:'<p>Sin capturas firmadas (equipo sin Keystore, capturas anteriores a la v0.6 o informe generado fuera de la app).</p>'}
+  ${lsg?`<p><b>Bitácora:</b> ${esc(logSigText(lsg))}</p>`:''}
+  <h2 id="aC" class="pb">Anexo C. Bitácora completa</h2><table class="t"><tr><th>#</th><th>Fecha y hora</th><th>Acción</th><th>Detalle</th><th>Huella</th></tr>
   ${L.map(e=>`<tr><td>${e.i}</td><td>${esc(fdate(e.ts))}</td><td>${esc(e.action||'')}</td><td>${esc(e.detail||e.corrupt||'')}</td><td><code>${esc((e.hash||'').slice(0,16))}…</code>${e.firma?'<br><span class="mut">firmado</span>':''}</td></tr>`).join('')}</table>
-  <h2>8. Anexo: firma digital del equipo</h2>${KEY.clave?`<table>
+  <h2 id="aD">Anexo D. Clave pública del equipo</h2>${KEY.clave?`<table>
   <tr><th>Esquema</th><td>a3Des-firma-v1 · ECDSA sobre la curva P-256 con SHA-256 · firma DER en Base64</td></tr>
   <tr><th>Equipo</th><td>${esc(KEY.equipo||'')} · clave guardada en ${esc(KEY.hardware||'')}${KEY.atestada?' · con cadena de atestación de Android':''}</td></tr>
   <tr><th>ID de la clave (SHA-256 de la clave pública)</th><td><code>${esc(KEY.clave)}</code></td></tr>
   <tr><th>Clave pública (PEM)</th><td><code style="white-space:pre-wrap">${esc(KEY.pem||'')}</code></td></tr></table>
   <p class="mut">Cada captura lleva firmado el texto exacto de su ficha (archivo, huella SHA-256, fecha, GPS, equipo, plano y evidencia). Cada registro de la bitácora lleva firmada su huella encadenada. Con la clave pública y el archivo <i>.firma.json</i> exportado desde Registro, cualquier perito puede verificarlas con <i>verificar_firma.py</i> de la estación, sin la app.</p>`:'<p>Firma digital no disponible (informe generado fuera de la app Android o equipo sin Keystore).</p>'}
+  <h2 id="aE">Anexo E. Datos estructurados (JSON)</h2><p>Los mismos datos de este informe pueden exportarse desde <b>Caso › Informe › Exportar datos (JSON)</b> en el formato <code>a3des-cartiya-v1</code>, documentado en <i>docs/datos-cartiya.md</i>, para importarlos en CartiYA! u otro sistema. La exportación queda registrada en la bitácora con la huella SHA-256 del archivo generado.</p>
   <p class="mut" style="margin-top:24px">Este informe fue generado automáticamente. La huella SHA-256 permite comprobar que un archivo es idéntico al registrado: cualquier modificación, por mínima que sea, produce una huella distinta.</p>
-  <p style="margin-top:40px">______________________________<br>${esc(CUR.perito||'Perito o investigador a cargo')}${CUR.unidad?'<br>'+esc(CUR.unidad):''}</p></body></html>`;
-  cur=keepCur;
-  logEv('Informe generado',`${rows.length} archivos, ${okN}/${nat} íntegros, bitácora ${lv.ok?'íntegra':'ROTA'}`);
+  <table style="margin-top:36px;page-break-inside:avoid"><tr><td style="height:70px;width:50%;vertical-align:bottom">______________________________<br>${esc(CUR.perito||'Perito o investigador a cargo')}${CUR.unidad?'<br>'+esc(CUR.unidad):''}<br><span class="mut">Firma</span></td><td style="vertical-align:bottom"><span class="mut">Timbre</span></td></tr></table></body></html>`;
+  cur=keepCur;return html}
+$('rep').addEventListener('click',async()=>{if(!CUR){$('repmsg').textContent='Primero crea o elige un caso.';return}
+  $('repmsg').textContent='Verificando archivos y bitácora…';
+  const D=await repData(),html=buildReport(D);
+  logEv('Informe generado',`${D.rows.length} archivos, ${D.okN}/${D.nat} íntegros, bitácora ${D.lv.ok?'íntegra':'ROTA'}`);
   if(NATIVE){A3.print(html,'Informe a3Des '+caseName(CUR));$('repmsg').textContent='Elige "Guardar como PDF" en el diálogo de impresión.'}
-  else $('repmsg').textContent='El informe PDF se genera en la app Android.'});
+  else{window.__a3lastReport=html;$('repmsg').textContent='El informe PDF se genera en la app Android.'}});
+// ---- datos estructurados para CartiYA! (esquema a3des-cartiya-v1, ver docs/datos-cartiya.md) ----
+function cartiyaJSON(D){const {rows,okN,sigN,sigOk,lsg,KEY,lv,L,nat,info,ver,now}=D,keepCur=cur;
+  const caso={id:CUR.id,creado:CUR.creado||''};for(const [k] of CF)caso[k]=CUR[k]||'';
+  const cap=rows.map(({r,i,st,sg})=>({n:i,archivo:r.name,tipo:r.kind||'photo',descripcion:kindName(r),origen:r.origen==='a3Des'?'a3Des':'importado',fecha:r.time||'',
+    gps:r.lat!=null?{lat:+r.lat,lon:+r.lon,precision_m:r.acc!=null?+r.acc:null}:null,equipo:r.device||'',plano:r.plano||'',evidencia:evKey(r.evidencia),
+    sha256:r.sha256||'',integridad:st,firma:sg?{estado:sg.estado,clave:r.firma&&r.firma.clave||'',firmadoEn:r.firma&&r.firma.firmadoEn||''}:null,
+    medicionesAR:(r.medidas||[]).map(m=>({n:m.n,metros:+(+m.m).toFixed(4)})),profundidad:!!r.depth,
+    escaneo:r.kind==='scan'?{fotos:r.frames||0,puntos:r.puntos||0,calidad:r.calidad||null}:null,visor:r.kind==='visor'?r.visor||null:null}));
+  const ev=D.evs.map(n=>{const se=D.sev.find(e=>evKey(e.n)===n);return{numero:n,tipo:se?se.tipo||'':'',descripcion:se?se.desc||'':'',posicion_m:se?sc(se.p):null,
+    fotografias:cap.filter(c=>c.evidencia===n).map(c=>c.n),planos:Object.fromEntries(PLANOS.map(p=>[p,cap.filter(c=>c.evidencia===n&&c.plano===p).map(c=>c.n)]))}});
+  let escena=null;if(sceneOpen()){const tr=S.ms.filter(q=>q.kind==='tray'),ds=S.ms.filter(q=>q.kind==='dist');
+    escena={modelo:$('tag').textContent||'',escala:S.scale,sistema:'X·Y·Z en metros, origen al centro del modelo sobre el piso, Y vertical hacia arriba; azimut desde −Z en sentido horario visto desde arriba',
+      distancias:ds.map(q=>{const a=V(q.a),b=V(q.b);return{desde:sc(q.a),hasta:sc(q.b),metros:+(a.distanceTo(b)*S.scale).toFixed(4),horizontal_m:+(Math.hypot(b.x-a.x,b.z-a.z)*S.scale).toFixed(4),desnivel_m:+(Math.abs(b.y-a.y)*S.scale).toFixed(4)}}),
+      trayectorias:tr.map((q,k)=>{const t=traj(q);return{n:k+1,origen:sc(q.a),impacto:sc(q.b),elevacion_grados:+t.el,azimut_grados:+t.az,largo_m:+(V(q.a).distanceTo(V(q.b))*S.scale).toFixed(4),incertidumbre_grados:q.inc>0?+q.inc:null,radio_en_origen_m:q.inc>0?+(t.r*S.scale).toFixed(4):null,descripcion:q.desc||''}}),
+      testigos:S.wit.map(w=>({n:w.n,posicion_m:sc(w.p),altura_ojos_m:+(w.eye||S.eye),descripcion:w.desc||''})),
+      anotaciones:S.notes.map(n=>({texto:n.txt,posicion_m:sc(n.p)}))}}
+  const mf=P.filter(p=>p.ms.length&&(!p.meta||p.meta.caseId===CUR.id)).map(p=>({imagen:p.name,metodo:p.rect?'rectificacion':p.ref?'referencia':'sin_escala',
+    referencia:p.rect?{ancho_m:+p.rect.W,alto_m:+p.rect.H}:p.ref?{largo_m:+p.ref.len}:null,medidas_m:p.ms.map(m=>{cur=p;const v=meas(m.a,m.b);return v==null?null:+v.toFixed(4)})}));
+  cur=keepCur;
+  return{esquema:'a3des-cartiya-v1',generado:localISO(now),app:{nombre:'a3Des',version:ver},equipo:{modelo:info.model||'',android:info.android||''},
+    unidades:{longitud:'m',angulo:'grados',gps:'WGS84 grados decimales',hash:'SHA-256 hexadecimal'},caso,
+    integridad:{capturas:nat,integras:okN,importadas:rows.length-nat,firmas:{total:sigN,validas:sigOk},
+      bitacora:{integra:lv.ok,registros:lv.n,rotaEn:lv.ok?null:lv.at,huellaFinal:lv.last||'',firmas:lsg||null},
+      clavePublica:KEY.clave?{id:KEY.clave,pem:KEY.pem||'',hardware:KEY.hardware||'',atestada:!!KEY.atestada}:null},
+    evidencias:ev,capturas:cap,escena3d:escena,medicionesFoto:mf,
+    bitacora:L.map(e=>({i:e.i,ts:e.ts,accion:e.action||'',detalle:e.detail||'',prev:e.prev||'',hash:e.hash||'',firmado:!!e.firma,ilegible:!!(e.corrupt||e.cifrado)}))}}
+$('repjson').addEventListener('click',async()=>{if(!CUR){$('repmsg').textContent='Primero crea o elige un caso.';return}
+  $('repmsg').textContent='Preparando datos…';
+  const D=await repData(),txt=JSON.stringify(cartiyaJSON(D),null,2),h=await sha(txt);
+  const d=new Date(),p=n=>String(n).padStart(2,'0'),name=`a3des_${(CUR.ruc||CUR.id).replace(/[^0-9A-Za-z_-]+/g,'-')}_${d.getFullYear()}${p(d.getMonth()+1)}${p(d.getDate())}_${p(d.getHours())}${p(d.getMinutes())}.json`;
+  if(NATIVE){const path=A3.saveFile(name,'application/json',btoa(unescape(encodeURIComponent(txt))));
+    $('repmsg').textContent=path?'Datos guardados en '+path+' · SHA-256 '+h.slice(0,16)+'…':'No se pudo guardar el archivo.';if(path)logEv('Exportación de datos estructurados',path+' · a3des-cartiya-v1 · SHA-256 '+h)}
+  else{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([txt],{type:'application/json'}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),4000);
+    window.__a3lastJSON=txt;$('repmsg').textContent='Datos descargados · SHA-256 '+h.slice(0,16)+'…';logEv('Exportación de datos estructurados',name+' · a3des-cartiya-v1 · SHA-256 '+h)}});
 loadCases();
 if(!CUR)showView('vcaso');else updSub();
 initSec();

@@ -55,6 +55,11 @@ Sitio del suceso en 3D y realidad virtual, con cámara forense y cadena de custo
 - VR con casco (WebXR): el modelo se muestra a escala real calibrada y la velocidad de caminata queda en metros reales.
 - Detalle: [docs/visor-forense.md](docs/visor-forense.md).
 
+## v0.9 · Informe pericial y datos estructurados
+- Informe PDF con portada (identificador del informe y sello de verificación), índice, metodología y equipo, matriz evidencia × plano, **kárdex fotográfico por evidencia** con fotos grandes, sección de mediciones AR, sección de escaneos 3D, y anexos de huellas, firmas por captura, bitácora y clave pública; espacio para firma y timbre; número de página.
+- **Exportar datos (JSON)** (Caso › Informe): esquema `a3des-cartiya-v1` para CartiYA! u otros sistemas, con caso, integridad, evidencias, capturas, escena 3D (distancias, trayectorias con incertidumbre, testigos, anotaciones), mediciones y bitácora completa; la exportación queda en la bitácora con la huella SHA-256 del archivo.
+- Detalle: [docs/informe-pericial.md](docs/informe-pericial.md) y [docs/datos-cartiya.md](docs/datos-cartiya.md).
+
 ## Próximas versiones
 - Reconstrucción directamente en el teléfono (Brush corre en Android).
 - Línea de tiempo del caso y exportación a CartiYA!.
