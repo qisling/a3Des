@@ -29,3 +29,24 @@ Registro de las sesiones automáticas de 01 a 07 h. Cada sesión lee este archiv
 - Los metadatos cifrados quedan atados al teléfono: borrar datos de la app o cambiar de equipo los hace ilegibles (los originales y exportaciones siguen verificables). Documentado.
 - Estado del visor 3D en `localStorage` aún sin cifrar.
 - Pruebas automáticas del formato de cifrado: para el bloque de las 06 h.
+
+### 02 h · Integridad avanzada (v0.6) — completado
+**Hecho**
+- `Signer.kt`: clave ECDSA P-256 en el Android Keystore (`a3des_sign_v1`), se intenta StrongBox + atestación → TEE + atestación → TEE. ID de clave = SHA-256 de la clave pública (SPKI DER).
+- Cada captura firma el texto JSON exacto de su ficha; la ficha guarda `firma` {esquema, alg, clave, pub, firmadoEn, msg, sig}. Cada registro de bitácora firma `a3Des-bitacora-v1\n caseId\n i\n hash` y guarda `firma` {clave, sig}; la huella encadenada no cambia (compatibilidad total con bitácoras anteriores).
+- Puente: `sigCheck`, `logSigCheck`, `sigInfo`, `exportKey` (PEM + ficha .json con cadena de atestación a Descargas/a3Des), `exportSig` (ARCHIVO.firma.json). `secGet` informa estado de la firma.
+- Interfaz: Registro › Verificar incluye la firma; insignia "Firmada"; botón *Exportar firma*; bitácora muestra "firmado" y su verificación incluye firmas; tarjeta de seguridad con la clave y *Exportar clave pública*; informe con columna de firma, resumen de firmas y **Anexo 7** (ID y PEM de la clave).
+- `estacion/verificar_firma.py`: verificador independiente (cryptography); la estación verifica `PAQUETE.zip.firma.json` si existe (`--clave`). `requirements.txt` + cryptography.
+- Documentación: `docs/firma-digital.md`; README sección v0.6. Versión 0.6 (versionCode 6).
+
+**Probado**
+- `node --check` del módulo; Playwright (Chrome headless) con puente simulado: tarjeta de firma, exportar clave, verificar bitácora con firmas, verificar captura, exportar firma, informe con Anexo 7; y en modo navegador sin errores.
+- Verificador Python con firmas sintéticas (texto estilo org.json de Android con `\/`): válido; clave distinta → NO VÁLIDO; ficha alterada → firma NO válida; archivo alterado → huella NO coincide. Integración en la estación OK.
+- Compilación en GitHub Actions (rama `noche-02-firma`, luego main).
+
+**Pendiente / riesgos**
+- Sin probar en el P30 Pro: generación de la clave EC con atestación en el Keystore de Huawei (hay fallback sin atestación) e interoperabilidad real Java DER ↔ Python (es el formato estándar de `SHA256withECDSA`).
+- No se firma retroactivamente lo capturado antes de la 0.6 (decisión deliberada: la fecha de firma sería engañosa).
+- Si se borran los datos de la app, la clave se pierde: exportar y guardar la clave pública de cada equipo.
+- El visor web público aún no verifica firmas (requiere convertir DER→P1363 para WebCrypto); posible mejora.
+- El workflow "Visor web (GitHub Pages)" falla porque Pages no está activado (acción pendiente del usuario, no es un error del código).
