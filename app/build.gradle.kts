@@ -40,3 +40,8 @@ dependencies {
     implementation("androidx.biometric:biometric:1.1.0")
     testImplementation("junit:junit:4.13.2")
 }
+
+// Muestra cada prueba unitaria en el registro de GitHub Actions.
+tasks.withType<Test>().configureEach {
+    testLogging { events("passed", "failed", "skipped") }
+}
