@@ -36,7 +36,7 @@ from pathlib import Path
 
 import numpy as np
 
-VERSION = "0.4"
+VERSION = "0.7"
 
 
 def sha256(path: Path) -> str:
@@ -268,7 +268,11 @@ def main():
         log("Se continúa, pero el informe dejará constancia de la alteración.")
     scan = preparar_colmap(work, proj)
     informe["escaneo"] = {"creado": scan.get("created"), "equipo": scan.get("device"), "fotos": len(scan["frames"]),
-                          "contexto": scan.get("extra", {})}
+                          "contexto": scan.get("extra", {}), "calidad": scan.get("quality")}
+    if scan.get("quality"):
+        q = scan["quality"]; rj = q.get("rejected", {})
+        log(f"Control de calidad del teléfono: {q.get('accepted')} fotos aceptadas, "
+            f"{sum(int(v or 0) for v in rj.values())} descartadas, cobertura {q.get('coverage', {}).get('percent', '?')} %.")
     shutil.copy(work / "points_arcore.ply", proj / "points_arcore.ply") if (work / "points_arcore.ply").exists() else None
     informe["geometria"] = reconstruir(proj, scan)
     shutil.copy(proj / "puntos_colmap.ply", salida / "a3des_puntos.ply")
