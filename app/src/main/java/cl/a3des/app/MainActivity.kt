@@ -67,6 +67,21 @@ class MainActivity : ComponentActivity() {
 
     private val takePic = registerForActivityResult(ActivityResultContracts.TakePicture()) { onCaptured(it) }
     private val takeVid = registerForActivityResult(ActivityResultContracts.CaptureVideo()) { onCaptured(it) }
+    private val arLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
+        val name = r.data?.getStringExtra("file")
+        if (r.resultCode != RESULT_OK || name == null) { js("window.a3OnCapture&&a3OnCapture(null)"); return@registerForActivityResult }
+        val ex = pendingExtra
+        try { ex.put("medidas", JSONArray(r.data?.getStringExtra("medidas") ?: "[]")) } catch (_: Exception) {}
+        ex.put("ar", true).put("depth", r.data?.getBooleanExtra("depth", false) == true)
+        finalizeCapture(File(capDir, name), "photo", ex)
+    }
+    private val scanLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
+        val name = r.data?.getStringExtra("file")
+        if (r.resultCode != RESULT_OK || name == null) { js("window.a3OnCapture&&a3OnCapture(null,'Escaneo cancelado')"); return@registerForActivityResult }
+        val ex = pendingExtra
+        ex.put("frames", r.data?.getIntExtra("frames", 0) ?: 0).put("puntos", r.data?.getIntExtra("points", 0) ?: 0)
+        finalizeCapture(File(capDir, name), "scan", ex)
+    }
     private val pickFiles = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
         fileCb?.onReceiveValue(WebChromeClient.FileChooserParams.parseResult(r.resultCode, r.data))
         fileCb = null
@@ -168,7 +183,11 @@ class MainActivity : ComponentActivity() {
         if (!ok || !f.exists() || f.length() == 0L) {
             f.delete(); js("window.a3OnCapture&&a3OnCapture(null)"); return
         }
-        val kind = pendingKind
+        finalizeCapture(f, pendingKind, pendingExtra)
+    }
+
+    private fun finalizeCapture(f: File, kind: String, extra: JSONObject) {
+        refreshLocation()
         thread {
             val now = Date()
             val o = JSONObject().apply {
@@ -182,8 +201,8 @@ class MainActivity : ComponentActivity() {
                 put("time", SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ssXXX", Locale.US).format(now))
                 put("epoch", now.time)
                 put("device", "${Build.MANUFACTURER} ${Build.MODEL}")
-                put("app", "a3Des 0.3")
-                for (k in pendingExtra.keys()) if (!has(k)) put(k, pendingExtra.get(k))
+                put("app", "a3Des 0.4")
+                for (k in extra.keys()) if (!has(k)) put(k, extra.get(k))
                 lastLoc?.let {
                     put("lat", it.latitude); put("lon", it.longitude)
                     if (it.hasAccuracy()) put("acc", it.accuracy.toDouble())
@@ -214,6 +233,44 @@ class MainActivity : ComponentActivity() {
 
     inner class Bridge {
         @JavascriptInterface fun capture(kind: String, extra: String) { runOnUiThread { capture(kind, extra) } }
+
+        @JavascriptInterface fun arMeasure(extra: String) {
+            runOnUiThread {
+                ensurePerms(arrayOf(Manifest.permission.CAMERA)) {
+                    pendingExtra = try { JSONObject(extra) } catch (e: Exception) { JSONObject() }
+                    arLauncher.launch(Intent(this@MainActivity, ArMeasureActivity::class.java))
+                }
+            }
+        }
+
+        @JavascriptInterface fun scan(extra: String) {
+            runOnUiThread {
+                ensurePerms(arrayOf(Manifest.permission.CAMERA)) {
+                    pendingExtra = try { JSONObject(extra) } catch (e: Exception) { JSONObject() }
+                    scanLauncher.launch(Intent(this@MainActivity, ArScanActivity::class.java).putExtra("extra", extra))
+                }
+            }
+        }
+
+        /** Copia un archivo de evidencia a Descargas/a3Des (para llevarlo a la estación). */
+        @JavascriptInterface fun exportFile(name: String): String {
+            val f = safe(name) ?: return ""
+            return try {
+                val mime = when { f.name.endsWith(".zip") -> "application/zip"; f.name.endsWith(".mp4") -> "video/mp4"; else -> "image/jpeg" }
+                if (Build.VERSION.SDK_INT >= 29) {
+                    val cv = ContentValues().apply {
+                        put(MediaStore.Downloads.DISPLAY_NAME, f.name); put(MediaStore.Downloads.MIME_TYPE, mime)
+                        put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/a3Des")
+                    }
+                    val uri = contentResolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, cv) ?: return ""
+                    contentResolver.openOutputStream(uri)?.use { o -> f.inputStream().use { it.copyTo(o) } }
+                    "Descargas/a3Des/${f.name}"
+                } else {
+                    val d = File(getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS), "a3Des").apply { mkdirs() }
+                    f.copyTo(File(d, f.name), true); d.absolutePath + "/" + f.name
+                }
+            } catch (e: Exception) { "" }
+        }
 
         // ---- casos ----
         @JavascriptInterface fun casesGet(): String = File(a3Data, "cases.json").let { if (it.exists()) it.readText() else "[]" }
@@ -266,7 +323,7 @@ class MainActivity : ComponentActivity() {
                 put("android", Build.VERSION.RELEASE)
                 put("sdk", Build.VERSION.SDK_INT)
                 put("arcore", ar)
-                put("version", "0.3")
+                put("version", "0.4")
             }.toString()
         }
 
@@ -285,7 +342,7 @@ class MainActivity : ComponentActivity() {
             runOnUiThread {
                 val uri = FileProvider.getUriForFile(this@MainActivity, "$packageName.fileprovider", f)
                 val i = Intent(Intent.ACTION_SEND).apply {
-                    type = if (f.name.endsWith(".mp4")) "video/mp4" else "image/jpeg"
+                    type = when { f.name.endsWith(".mp4") -> "video/mp4"; f.name.endsWith(".zip") -> "application/zip"; else -> "image/jpeg" }
                     putExtra(Intent.EXTRA_STREAM, uri)
                     addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                 }
