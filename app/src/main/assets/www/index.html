@@ -5,10 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>a3Des</title>
 <meta name="claude:search" content="Prototipo de app para revisar un sitio del suceso en 3D y realidad virtual. Se abre un modelo escaneado o una escena de ejemplo montada, se marcan evidencias numeradas, se miden distancias y trayectorias, se calibra la escala y se ve la escena desde la altura de un testigo. También permite tomar fotos o grabar video y medir sobre la imagen con referencia o rectificación de perspectiva de cuatro puntos. Visor 3D con panel de fijación y exportación de planilla, estilo ficha técnica azul cobalto.">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@200;800&family=Space+Grotesk:wght@500;600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
-@font-face{font-family:Manrope;font-weight:200;src:url(fonts/Manrope_200ExtraLight.ttf)}@font-face{font-family:Manrope;font-weight:800;src:url(fonts/Manrope_800ExtraBold.ttf)}
+@font-face{font-family:Manrope;font-weight:200;src:url(fonts/Manrope_200ExtraLight.ttf)}@font-face{font-family:Manrope;font-weight:800;src:url(fonts/Manrope_800ExtraBold.ttf)}@font-face{font-family:Inter;font-weight:400;font-display:swap;src:url(fonts/inter-latin-400-normal.woff2) format("woff2")}@font-face{font-family:Inter;font-weight:500;font-display:swap;src:url(fonts/inter-latin-500-normal.woff2) format("woff2")}@font-face{font-family:Inter;font-weight:600;font-display:swap;src:url(fonts/inter-latin-600-normal.woff2) format("woff2")}@font-face{font-family:"Space Grotesk";font-weight:500;font-display:swap;src:url(fonts/space-grotesk-latin-500-normal.woff2) format("woff2")}@font-face{font-family:"Space Grotesk";font-weight:600;font-display:swap;src:url(fonts/space-grotesk-latin-600-normal.woff2) format("woff2")}
 :root{color-scheme:light dark;--bg:light-dark(#ffffff,#0a0d18);--ink:light-dark(#10131a,#e8ebf5);--mut:light-dark(#5a6275,#9aa3b8);--zone:light-dark(#f3efe7,#1f2026);--line:light-dark(#e0d9cb,#34353c);--co:light-dark(#1d1e23,#E8892E);--ev:#f5c400;--red:#d6262b}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
@@ -836,8 +834,8 @@ $('lver').addEventListener('click',async()=>{if(!CUR)return;const r=await verify
   const sg=logSig(CUR.id),sbad=sg&&(sg.invalidas||[]).length;
   el.className='ver '+(r.ok&&!sbad?'ok':'bad');el.textContent=(r.ok?`Bitácora íntegra: ${r.n} registros encadenados correctamente.`:`ALERTA: la cadena se rompe en el registro ${r.at} de ${r.n}. La bitácora fue alterada.`)+(sg?' '+logSigText(sg):'');
   logEv('Verificación de bitácora',(r.ok?'íntegra ('+r.n+' registros)':'ROTA en registro '+r.at)+(sg?' · firmas válidas '+sg.validas+'/'+sg.n+(sbad?' · '+sbad+' NO VÁLIDAS':''):''))});
-$('planos').innerHTML=PLANOS.map(p=>`<button type="button" role="radio" data-pl="${p}" aria-pressed="${p===PLANO}">${p}</button>`).join('');
-$('planos').addEventListener('click',e=>{const b=e.target.closest('[data-pl]');if(!b)return;PLANO=b.dataset.pl;for(const x of $('planos').children)x.setAttribute('aria-pressed',x===b)});
+$('planos').innerHTML=PLANOS.map(p=>`<button type="button" role="radio" data-pl="${p}" aria-pressed="${p===PLANO}" aria-checked="${p===PLANO}">${p}</button>`).join('');
+$('planos').addEventListener('click',e=>{const b=e.target.closest('[data-pl]');if(!b)return;PLANO=b.dataset.pl;for(const x of $('planos').children){x.setAttribute('aria-pressed',x===b);x.setAttribute('aria-checked',x===b)}});
 // ---- seguridad ----
 let SEC=null;
 function secRead(){if(!NATIVE||!A3.secGet)return null;try{return SEC=JSON.parse(A3.secGet())}catch(e){return null}}

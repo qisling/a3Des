@@ -36,7 +36,7 @@ from pathlib import Path
 
 import numpy as np
 
-VERSION = "0.7"
+VERSION = "0.10"
 
 
 def sha256(path: Path) -> str:
@@ -96,20 +96,36 @@ def arcore_to_colmap(fr):
 def verificar(pkg: Path, work: Path) -> dict:
     log(f"Verificando paquete {pkg.name}")
     res = {"paquete": pkg.name, "sha256_paquete": sha256(pkg)}
+    if not zipfile.is_zipfile(pkg):
+        raise SystemExit(f"{pkg.name} no es un ZIP válido (¿descarga incompleta?).")
+    raiz = work.resolve()
     with zipfile.ZipFile(pkg) as z:
-        for n in z.namelist():
+        nombres = z.namelist()
+        for n in nombres:
             p = (work / n).resolve()
-            if not str(p).startswith(str(work.resolve())):
+            if p != raiz and raiz not in p.parents:
                 raise SystemExit(f"Entrada sospechosa en el ZIP: {n}")
         z.extractall(work)
-    man = json.loads((work / "manifest.json").read_text())
-    malos = [k for k, v in man.items() if not (work / k).exists() or sha256(work / k) != v]
+    mpath = work / "manifest.json"
+    if not mpath.exists():
+        raise SystemExit("El paquete no tiene manifest.json: no se puede verificar su integridad.")
+    try:
+        man = json.loads(mpath.read_text(encoding="utf-8"))
+    except ValueError:
+        raise SystemExit("manifest.json está dañado: no se puede verificar la integridad del paquete.")
+    malos = [k for k, v in man.items() if not (work / k).is_file() or sha256(work / k) != v]
+    # Todo archivo del paquete debe estar en el manifiesto (la app los declara todos):
+    # uno no declarado indica que el paquete fue modificado después de sellarse.
+    extra = sorted(n for n in nombres if not n.endswith("/") and n != "manifest.json" and n not in man)
     res["archivos"] = len(man)
     res["alterados"] = malos
-    res["integro"] = not malos
+    res["no_declarados"] = extra
+    res["integro"] = not malos and not extra
     if malos:
         log(f"ALERTA: {len(malos)} archivo(s) no coinciden con el manifiesto: {malos[:5]}")
-    else:
+    if extra:
+        log(f"ALERTA: {len(extra)} archivo(s) agregados que no están en el manifiesto: {extra[:5]}")
+    if res["integro"]:
         log(f"Íntegro: {len(man)} archivos coinciden con sus huellas SHA-256.")
     return res
 

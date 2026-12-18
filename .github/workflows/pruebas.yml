@@ -1,0 +1,29 @@
+name: Pruebas automáticas
+on:
+  push:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  pruebas:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Estación (escaneo sintético, verificación, firma)
+        run: |
+          pip install numpy cryptography
+          python pruebas/prueba_estacion.py
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Sintaxis del módulo de la interfaz
+        run: |
+          node -e "const s=require('fs').readFileSync('app/src/main/assets/www/index.html','utf8');const m=s.match(/<script type=\"module\">([\s\S]*?)<\/script>/);require('fs').writeFileSync('/tmp/m.mjs',m[1])"
+          node --check /tmp/m.mjs
+      - name: Interfaz en Chrome sin conexión (Playwright)
+        run: |
+          cd pruebas && npm init -y >/dev/null && npm install playwright@1.63.0 && cd ..
+          CHROME=/usr/bin/google-chrome node pruebas/prueba_interfaz.mjs
