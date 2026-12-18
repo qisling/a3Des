@@ -274,7 +274,9 @@ class ArScanActivity : ComponentActivity(), GLSurfaceView.Renderer {
                             .put("cx", ci.principalPoint[0].toDouble()).put("cy", ci.principalPoint[1].toDouble())
                             .put("width", ci.imageDimensions[0]).put("height", ci.imageDimensions[1])
                     }
-                    val nv21 = toNv21(img); val w = img.width; val h = img.height; img.close()
+                    // Copia en bloque de los planos (rápida) y cierre inmediato de la imagen; la conversión
+                    // píxel a píxel y la compresión JPEG se hacen fuera del hilo de render para no congelar el seguimiento.
+                    val raw = copyPlanes(img); val w = img.width; val h = img.height; img.close()
                     val name = String.format(Locale.US, "f_%04d.jpg", idx)
                     val rq = pose.rotationQuaternion; val t = pose.translation
                     frames.put(JSONObject().put("file", "frames/$name").put("t", frame.timestamp)
@@ -283,7 +285,7 @@ class ArScanActivity : ComponentActivity(), GLSurfaceView.Renderer {
                         .put("q", JSONObject().put("sharp", r1(q[0])).put("luma", r1(q[1])).put("clip_hi", r3(q[2])).put("clip_lo", r3(q[3]))))
                     addCoverage(pose)
                     io.execute {
-                        try { FileOutputStream(File(framesDir, name)).use { YuvImage(nv21, ImageFormat.NV21, w, h, null).compressToJpeg(Rect(0, 0, w, h), 93, it) } }
+                        try { val nv21 = toNv21(raw, w, h); FileOutputStream(File(framesDir, name)).use { YuvImage(nv21, ImageFormat.NV21, w, h, null).compressToJpeg(Rect(0, 0, w, h), 93, it) } }
                         finally { busy = false }
                     }
                     runOnUiThread { counter.text = idx.toString(); cov.invalidate() }
@@ -392,17 +394,25 @@ class ArScanActivity : ComponentActivity(), GLSurfaceView.Renderer {
         return Math.toDegrees(2.0 * acos(min(1f, dot).toDouble())).toFloat()
     }
 
-    private fun toNv21(img: Image): ByteArray {
-        val w = img.width; val h = img.height
+    private class Plane(val data: ByteArray, val rs: Int, val ps: Int)
+
+    /** Copia los tres planos YUV con una lectura en bloque por plano (milisegundos). */
+    private fun copyPlanes(img: Image): Array<Plane> = Array(3) { i ->
+        val pl = img.planes[i]; val b = pl.buffer.duplicate(); b.rewind()
+        val a = ByteArray(b.remaining()); b.get(a)
+        Plane(a, pl.rowStride, pl.pixelStride)
+    }
+
+    private fun toNv21(p: Array<Plane>, w: Int, h: Int): ByteArray {
         val out = ByteArray(w * h * 3 / 2)
-        val y = img.planes[0]; val u = img.planes[1]; val v = img.planes[2]
         var pos = 0
-        val yb = y.buffer; val yrs = y.rowStride; val yps = y.pixelStride
-        for (r in 0 until h) for (c in 0 until w) out[pos++] = yb.get(r * yrs + c * yps)
-        val ub = u.buffer; val vb = v.buffer; val urs = u.rowStride; val ups = u.pixelStride; val vrs = v.rowStride; val vps = v.pixelStride
+        val y = p[0]
+        if (y.ps == 1) for (r in 0 until h) { System.arraycopy(y.data, r * y.rs, out, pos, w); pos += w }
+        else for (r in 0 until h) for (c in 0 until w) out[pos++] = y.data[r * y.rs + c * y.ps]
+        val u = p[1]; val v = p[2]
         for (r in 0 until h / 2) for (c in 0 until w / 2) {
-            out[pos++] = vb.get(r * vrs + c * vps)
-            out[pos++] = ub.get(r * urs + c * ups)
+            out[pos++] = v.data[r * v.rs + c * v.ps]
+            out[pos++] = u.data[r * u.rs + c * u.ps]
         }
         return out
     }
@@ -554,7 +564,7 @@ class ArScanActivity : ComponentActivity(), GLSurfaceView.Renderer {
                 val fotosDir = zipName.removeSuffix(".zip") + "_fotos"
                 val nFotos = try { photoTour(File(capDir, fotosDir)) } catch (_: Exception) { 0 }
                 dir.deleteRecursively()
-                val res = Intent().putExtra("calidad", qualitySummary().toString()).putExtra("file", zipName).putExtra("preview", if (nPrev > 0) zipName.removeSuffix(".zip") + "_preview_a3des.ply" else "").putExtra("frames", n).putExtra("points", points.size).putExtra("fotos", if (nFotos > 0) "$fotosDir/fotos.json" else "")
+                val res = Intent().putExtra("calidad", qualitySummary().toString()).putExtra("file", zipName).putExtra("preview", if (nPrev > 0) zipName.removeSuffix(".zip") + "_preview_a3des.ply" else "").putExtra("frames", n).putExtra("points", points.size).putExtra("fotos", if (nFotos > 0) "$fotosDir/fotos.json" else "").putExtra("res", intr?.let { "${it.optInt("width")}×${it.optInt("height")}" } ?: "")
                 runOnUiThread { setResult(Activity.RESULT_OK, res); finish() }
             } catch (e: Exception) {
                 finishing = false; toast("Error al sellar: ${e.message}")

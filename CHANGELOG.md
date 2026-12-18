@@ -2,6 +2,13 @@
 
 Formato: versión · fecha · cambios. Ninguna versión cambia el formato de los datos sin migración: lo capturado con versiones anteriores sigue funcionando y verificándose.
 
+
+## 0.13.3 — revisión completa antes de la prueba real
+- Escaneo: la conversión de cada foto (millones de píxeles) salió del hilo de la cámara AR. Antes podía trabar la imagen y hacer perder el seguimiento en cada captura; ahora solo se copia la imagen en bloque y se procesa en segundo plano.
+- Estación: después del ajuste de haces el modelo se vuelve a alinear con las posiciones medidas por ARCore (escala y vertical). Probado con ruido y deriva realistas: escala 0,6 % frente al marcador, piso a 5 mm.
+- La ficha del escaneo muestra la resolución de las fotos.
+- Si se niega el permiso de cámara, el mensaje dice cómo activarlo (antes decía que no había app de cámara).
+
 ## 0.13.2 · 18-12-2026 · Estación verificada contra Brush
 - **Corregido (4 fallas que habrían impedido o degradado el modelo fotorrealista):**
   1. Brush elegía el modelo COLMAP auxiliar sin puntos 3D (desempate alfabético); ahora recibe una carpeta limpia con solo `images/` y `sparse/0`.

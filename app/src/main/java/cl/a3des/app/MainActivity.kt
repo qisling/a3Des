@@ -125,6 +125,7 @@ class MainActivity : FragmentActivity() {
         ex.put("frames", r.data?.getIntExtra("frames", 0) ?: 0).put("puntos", r.data?.getIntExtra("points", 0) ?: 0)
         r.data?.getStringExtra("preview")?.takeIf { it.isNotEmpty() }?.let { ex.put("preview", "$host/files/$it") }
         r.data?.getStringExtra("fotos")?.takeIf { it.isNotEmpty() }?.let { ex.put("fotos", "$host/files/$it") }
+        r.data?.getStringExtra("res")?.takeIf { it.isNotEmpty() }?.let { ex.put("res", it) }
         try { r.data?.getStringExtra("calidad")?.let { ex.put("calidad", JSONObject(it)) } } catch (_: Exception) {}
         finalizeCapture(File(capDir, name), "scan", ex)
     }
@@ -132,9 +133,12 @@ class MainActivity : FragmentActivity() {
         fileCb?.onReceiveValue(WebChromeClient.FileChooserParams.parseResult(r.resultCode, r.data))
         fileCb = null
     }
-    private val perms = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
+    private val perms = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { res ->
         refreshLocation()
-        afterPerms?.invoke(); afterPerms = null
+        val then = afterPerms; afterPerms = null
+        if (res[Manifest.permission.CAMERA] == false) {
+            js("window.a3OnCapture&&a3OnCapture(null,'Sin permiso de cámara. Actívalo en Ajustes › Apps › a3Des › Permisos')")
+        } else then?.invoke()
     }
 
     @SuppressLint("SetJavaScriptEnabled")

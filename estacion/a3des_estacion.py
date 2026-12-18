@@ -37,7 +37,7 @@ from pathlib import Path
 
 import numpy as np
 
-VERSION = "0.13.2"
+VERSION = "0.13.3"
 
 
 def sha256(path: Path) -> str:
@@ -216,7 +216,9 @@ def reconstruir(proj: Path, scan: dict, refinar: bool = True, externas: list | N
     if refinar and tri.points3D:
         log("Refinando con ajuste de haces…")
         try:
+            ref = centros_arcore(scan)
             pycolmap.bundle_adjustment(tri, pycolmap.BundleAdjustmentOptions())
+            realinear(tri, ref)
             tri.write(str(out))
         except Exception as e:
             log(f"Ajuste de haces omitido: {e}")
@@ -241,6 +243,40 @@ def reconstruir(proj: Path, scan: dict, refinar: bool = True, externas: list | N
     return {"puntos3D": int(len(pts)), "error_reproyeccion_px": err, "fotos_externas": res_ext, "marcadores": res_tag,
             "extension_m": (pts.max(0) - pts.min(0)).round(3).tolist() if len(pts) else None,
             "minimo_m": pts.min(0).round(3).tolist() if len(pts) else None}
+
+
+def centros_arcore(scan: dict) -> dict:
+    """Centros de cámara medidos por ARCore (metros, Y arriba), por nombre de foto."""
+    return {Path(fr["file"]).name: np.array([fr["tx"], fr["ty"], fr["tz"]], float) for fr in scan["frames"]}
+
+
+def _centro(im) -> np.ndarray:
+    T = im.cam_from_world() if callable(im.cam_from_world) else im.cam_from_world
+    R = np.asarray(T.rotation.matrix()); t = np.asarray(T.translation)
+    return -R.T @ t
+
+
+def realinear(rec, ref: dict) -> dict | None:
+    """Tras el ajuste de haces, devuelve el modelo al sistema métrico y vertical de ARCore con una
+    similitud (Umeyama) entre los centros refinados y los medidos. Evita que el ajuste cambie la escala."""
+    import pycolmap
+    A, B = [], []
+    for im in rec.images.values():
+        if im.name in ref:
+            A.append(_centro(im)); B.append(ref[im.name])
+    if len(A) < 3:
+        return None
+    A = np.array(A); B = np.array(B)
+    ma, mb = A.mean(0), B.mean(0); a, b = A - ma, B - mb
+    U, S, Vt = np.linalg.svd(b.T @ a / len(A))
+    D = np.eye(3); D[2, 2] = np.sign(np.linalg.det(U @ Vt))
+    R = U @ D @ Vt
+    s = float(np.trace(np.diag(S) @ D) / (a ** 2).sum(1).mean())
+    t = mb - s * R @ ma
+    rec.transform(pycolmap.Sim3d(s, pycolmap.Rotation3d(R), t))
+    res = np.linalg.norm(np.array([_centro(im) for im in rec.images.values() if im.name in ref]) - B, axis=1)
+    log(f"Modelo realineado con ARCore: escala × {s:.5f}, residuo de cámaras medio {res.mean()*100:.1f} cm (máx {res.max()*100:.1f} cm).")
+    return {"escala": s, "residuo_medio_m": float(res.mean()), "residuo_max_m": float(res.max())}
 
 
 def registrar_externas(proj: Path, db: Path, img_dir: Path, out: Path, tri, externas: list):
