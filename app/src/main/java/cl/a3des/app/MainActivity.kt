@@ -448,7 +448,7 @@ class MainActivity : FragmentActivity() {
     }
 
     inner class Bridge {
-        @JavascriptInterface fun capture(kind: String, extra: String) { runOnUiThread { capture(kind, extra) } }
+        @JavascriptInterface fun capture(kind: String, extra: String) { runOnUiThread { this@MainActivity.capture(kind, extra) } }
 
         @JavascriptInterface fun arMeasure(extra: String) {
             runOnUiThread {

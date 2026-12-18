@@ -2,6 +2,9 @@
 
 Formato: versión · fecha · cambios. Ninguna versión cambia el formato de los datos sin migración: lo capturado con versiones anteriores sigue funcionando y verificándose.
 
+## 0.12.3 · 18-12-2026 · Corrección crítica de la cámara
+- **Corregido:** "Tomar foto" y "Grabar video" cerraban la app. La función del puente se llamaba a sí misma en vez de abrir la cámara (recursión infinita → `StackOverflowError`). Detectado gracias al registro de fallas de la 0.12.2.
+
 ## 0.12.2 · 18-12-2026 · Estabilidad
 - La interfaz (WebView) ahora sobrevive a que el sistema mate su proceso por memoria (frecuente en EMUI con la cámara abierta): se recarga sola en vez de cerrar toda la app.
 - Registro de fallas: si la app se cierra inesperadamente, al volver a abrirla muestra el detalle técnico con un botón para copiarlo.
