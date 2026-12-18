@@ -114,6 +114,25 @@ def verificar(pkg: Path, work: Path) -> dict:
     return res
 
 
+def verificar_firma_paquete(pkg: Path, clave: Path | None) -> dict:
+    """Comprueba PAQUETE.zip.firma.json (exportado desde Registro › Exportar firma), si existe."""
+    fpath = pkg.with_name(pkg.name + ".firma.json")
+    if not fpath.exists():
+        log("Sin archivo de firma (.firma.json) junto al paquete: solo se verifica el manifiesto.")
+        return {"presente": False}
+    try:
+        sys.path.insert(0, str(Path(__file__).resolve().parent))
+        from verificar_firma import verificar_firma
+    except SystemExit:
+        log("No se pudo verificar la firma: instala 'cryptography'.")
+        return {"presente": True, "verificada": False, "motivo": "falta cryptography"}
+    doc = json.loads(fpath.read_text(encoding="utf-8"))
+    r = verificar_firma(doc.get("firma", doc), pkg, clave)
+    r.pop("ficha", None)
+    log(("Firma digital VÁLIDA" if r["ok"] else "ALERTA: firma digital NO válida") + f" (clave {r['clave_calculada'][:16]}…)")
+    return {"presente": True, **r}
+
+
 def preparar_colmap(work: Path, proj: Path) -> dict:
     scan = json.loads((work / "scan.json").read_text())
     K = scan["intrinsics"]
@@ -235,6 +254,7 @@ def main():
     ap.add_argument("--salida", type=Path, default=None)
     ap.add_argument("--pasos", type=int, default=15000, help="pasos de entrenamiento del splat")
     ap.add_argument("--sin-entrenar", action="store_true")
+    ap.add_argument("--clave", type=Path, default=None, help="clave pública del teléfono (.pem/.json) para comprobar la firma")
     a = ap.parse_args()
     t0 = time.time()
     salida = a.salida or a.paquete.with_suffix("")
@@ -243,6 +263,7 @@ def main():
     salida.mkdir(parents=True, exist_ok=True)
     informe = {"estacion": f"a3Des {VERSION}", "inicio": datetime.now().astimezone().isoformat(timespec="seconds")}
     informe["verificacion"] = verificar(a.paquete, work)
+    informe["firma"] = verificar_firma_paquete(a.paquete, a.clave)
     if not informe["verificacion"]["integro"]:
         log("Se continúa, pero el informe dejará constancia de la alteración.")
     scan = preparar_colmap(work, proj)

@@ -33,7 +33,7 @@ header input{position:absolute;opacity:0;width:1px;height:1px}
 <header>
   <div>
     <h1 style="display:flex;align-items:center;gap:10px"><img src="logo.svg" alt="" width="40" height="40" style="border-radius:10px"><span class="wm">a<b>3D</b>es</span></h1>
-    <p id="sub">Sitio del suceso en 3D y VR · v0.5</p>
+    <p id="sub">Sitio del suceso en 3D y VR · v0.6</p>
   </div>
   <div class="acts">
     <div class="seg" role="tablist"><button id="vcaso" type="button" aria-pressed="false">Caso</button><button id="v3d" type="button" aria-pressed="true">Escena 3D</button><button id="vfoto" type="button" aria-pressed="false">Fotos</button><button id="vreg" type="button" aria-pressed="false">Registro</button></div>
@@ -266,6 +266,8 @@ header{padding-top:max(14px,env(safe-area-inset-top))}
       <label><input type="checkbox" id="sSecure"> Impedir capturas de pantalla y ocultar la vista previa en Recientes</label>
       <label><input type="checkbox" id="sDebug"> Depuración remota por USB (solo soporte técnico; dejar apagada)</label>
       <div class="bar"><button type="button" id="sNow">Bloquear ahora</button></div>
+      <p class="note" id="sigInfo"></p>
+      <div class="bar"><button type="button" id="sKey">Exportar clave pública</button></div>
     </div>
     <p class="ver" id="secMsg" role="status"></p>
   </div>
@@ -673,7 +675,7 @@ function renderCaps(){let h;
 function renderReg(){renderCaps();const R=allReg();$('rcount').textContent=R.length+' archivos';
   $('rlist').innerHTML=R.length?R.map(r=>{const u=r.url||urls[r.id]||'';const gps=r.lat!=null?`${(+r.lat).toFixed(6)}, ${(+r.lon).toFixed(6)}${r.acc!=null?' (±'+Math.round(r.acc)+' m)':''}`:'Sin GPS';
     return `<article class="rc"><div class="th">${r.kind==='photo'&&u?`<img alt="" src="${esc(u)}" loading="lazy">`:r.kind==='video'?'VIDEO':r.kind==='scan'?'3D':'—'}</div><div class="bd">
-    <h3>${esc(r.name)}</h3><p><span class="badge ${r.origen==='a3Des'?'':'imp'}">${r.origen==='a3Des'?'Capturada en a3Des':'Importada'}</span>${r.ar?' <span class="badge">Medición AR</span>':''}${r.kind==='scan'?' <span class="badge">Escaneo 3D</span>':''}</p>
+    <h3>${esc(r.name)}</h3><p><span class="badge ${r.origen==='a3Des'?'':'imp'}">${r.origen==='a3Des'?'Capturada en a3Des':'Importada'}</span>${r.firma?' <span class="badge">Firmada</span>':''}${r.ar?' <span class="badge">Medición AR</span>':''}${r.kind==='scan'?' <span class="badge">Escaneo 3D</span>':''}</p>
     ${r.kind==='scan'?`<p>${r.frames||0} fotos con posición · ${r.puntos||0} puntos 3D. Ver en 3D muestra la vista previa; para el modelo fotorrealista lleva el paquete a la estación o a Colab.</p>`:''}
     ${r.medidas&&r.medidas.length?`<p>${r.medidas.map(m=>m.n+') <b>'+(m.m<1?(m.m*100).toFixed(1)+' cm':m.m.toFixed(2)+' m')+'</b>').join(' · ')}</p>`:''}
     <p>${esc(fdate(r.time))}${r.origen!=='a3Des'&&r.fileTime?' · archivo del '+esc(fdate(r.fileTime)):''}</p>
@@ -681,14 +683,16 @@ function renderReg(){renderCaps();const R=allReg();$('rcount').textContent=R.len
     <code>SHA-256 ${esc(r.sha256||'no disponible')}</code>
     ${r.plano||r.evidencia?`<p><b>${esc(r.plano||'')}</b>${r.evidencia?' · Evidencia N° '+esc(r.evidencia):''}</p>`:''}
     <p class="ver" id="v_${esc(r.id)}"></p>
-    <div class="row">${r.origen==='a3Des'?`<button type="button" data-rv="${esc(r.id)}">Verificar</button><button type="button" data-rs="${esc(r.id)}">Compartir</button>${r.kind==='scan'?`${r.preview?`<button type="button" data-r3="${esc(r.id)}">Ver en 3D</button>`:''}<button type="button" data-rx="${esc(r.id)}">Guardar en Descargas</button>`:''}`:''}${u&&r.kind!=='scan'?`<button type="button" data-rm="${esc(r.id)}">${r.kind==='video'?'Ver y medir':'Medir'}</button>`:''}</div></div></article>`}).join(''):'<p class="empty">Aún no hay capturas. Toma una foto o graba un video.</p>'}
+    <div class="row">${r.origen==='a3Des'?`<button type="button" data-rv="${esc(r.id)}">Verificar</button><button type="button" data-rs="${esc(r.id)}">Compartir</button>${r.kind==='scan'?`${r.preview?`<button type="button" data-r3="${esc(r.id)}">Ver en 3D</button>`:''}<button type="button" data-rx="${esc(r.id)}">Guardar en Descargas</button>`:''}${r.firma?`<button type="button" data-rf="${esc(r.id)}">Exportar firma</button>`:''}`:''}${u&&r.kind!=='scan'?`<button type="button" data-rm="${esc(r.id)}">${r.kind==='video'?'Ver y medir':'Medir'}</button>`:''}</div></div></article>`}).join(''):'<p class="empty">Aún no hay capturas. Toma una foto o graba un video.</p>'}
 $('rlist').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const R=allReg();
-  const r=R.find(x=>x.id===(b.dataset.rv||b.dataset.rs||b.dataset.rm||b.dataset.rx||b.dataset.r3));if(!r)return;
+  const r=R.find(x=>x.id===(b.dataset.rv||b.dataset.rs||b.dataset.rm||b.dataset.rx||b.dataset.r3||b.dataset.rf));if(!r)return;
   if(b.dataset.r3){showView('v3d');hint.textContent='Cargando la vista previa del escaneo…';
     fetch(r.preview).then(x=>x.arrayBuffer()).then(buf=>loadSplat(buf,'a3des vista previa · '+r.name,'ply')).then(()=>logEv('Revisión 3D',r.name+' (vista previa en el teléfono)')).catch(e=>say('No se pudo abrir la vista previa: '+e.message));return}
   if(b.dataset.rx){const path=A3.exportFile(r.name);rsay(path?'Copiado a '+path:'No se pudo copiar.');if(path)logEv('Exportación de paquete de escaneo',r.name+' → '+path)}
-  if(b.dataset.rv){const h=A3.verify(r.name),v=$('v_'+r.id);const okv=h&&h===r.sha256;if(okv){v.className='ver ok';v.textContent='Íntegro: la huella coincide con la de la captura.'}else{v.className='ver bad';v.textContent=h?'ALERTA: la huella no coincide. El archivo fue modificado.':'No se encontró el archivo.'}
-    logEv('Verificación de integridad',r.name+': '+(okv?'íntegro':h?'HUELLA NO COINCIDE':'archivo no encontrado'))}
+  if(b.dataset.rv){const h=A3.verify(r.name),v=$('v_'+r.id);const okv=h&&h===r.sha256;const sg=sigOf(r);const sOk=sg.estado==='valida'||sg.estado==='valida_otra',sNone=sg.estado==='sin_firma';
+    if(okv){v.className='ver '+(sOk||sNone?'ok':'bad');v.textContent='Íntegro: la huella coincide con la de la captura. '+sg.texto}else{v.className='ver bad';v.textContent=(h?'ALERTA: la huella no coincide. El archivo fue modificado.':'No se encontró el archivo.')+' '+sg.texto}
+    logEv('Verificación de integridad',r.name+': '+(okv?'íntegro':h?'HUELLA NO COINCIDE':'archivo no encontrado')+' · firma: '+sigWord(sg))}
+  if(b.dataset.rf){const path=A3.exportSig(r.name);rsay(path?'Firma guardada en '+path:'Esta captura no tiene firma digital.');if(path)logEv('Exportación de firma digital',r.name+' → '+path)}
   if(b.dataset.rs)A3.share(r.name);
   if(b.dataset.rm)openForMeasure(r)});
 function openForMeasure(r){const u=r.url||urls[r.id];if(!u)return;showView('vfoto');
@@ -739,6 +743,12 @@ async function verifyLog(id){const L=readLog(id);let prev='0'.repeat(64);
   for(let k=0;k<L.length;k++){const e=L[k];if(e.corrupt||e.i!==k||e.prev!==prev)return{ok:false,at:k+1,n:L.length};
     if(await sha(JSON.stringify([e.i,e.ts,e.caseId,e.action,e.detail,e.prev]))!==e.hash)return{ok:false,at:k+1,n:L.length};prev=e.hash}
   return{ok:true,n:L.length,last:prev}}
+// ---- firma digital (ECDSA P-256 del Android Keystore; ver docs/firma-digital.md) ----
+function sigOf(r){if(!NATIVE||!A3.sigCheck||r.origen!=='a3Des')return{estado:'sin_firma',texto:''};try{return JSON.parse(A3.sigCheck(r.name))}catch(e){return{estado:'error',texto:'No se pudo verificar la firma.'}}}
+function sigWord(s){return{valida:'válida',valida_otra:'válida (otro equipo)',sin_firma:'sin firma',invalida:'NO VÁLIDA',no_coincide:'NO COINCIDE',error:'error'}[s.estado]||s.estado}
+function logSig(id){if(!NATIVE||!A3.logSigCheck)return null;try{return JSON.parse(A3.logSigCheck(id))}catch(e){return null}}
+function logSigText(s){if(!s)return'';const bad=(s.invalidas||[]).length;
+  return bad?`ALERTA: ${bad} firma(s) no válida(s) en registros ${s.invalidas.slice(0,8).map(i=>'#'+i).join(', ')}.`:`Firmas: ${s.validas} válidas`+(s.sinFirma?`, ${s.sinFirma} sin firma (anteriores a la v0.6)`:'')+(s.otraClave?`, ${s.otraClave} de otra clave`:'')+'.'}
 function renderCase(){
   $('clist').innerHTML=CASES.map(c=>`<button type="button" data-cid="${esc(c.id)}" aria-pressed="${CUR&&c.id===CUR.id}">${esc(caseName(c))}</button>`).join('')||'<p class="empty">Aún no hay casos. Crea el primero.</p>';
   $('caseState').textContent=CUR?'creado '+fdate(CUR.creado):'';
@@ -746,7 +756,7 @@ function renderCase(){
   renderProt();renderLog();updSub()}
 $('clist').addEventListener('click',e=>{const b=e.target.closest('[data-cid]');if(b)setCase(CASES.find(c=>c.id===b.dataset.cid))});
 $('cnew').addEventListener('click',()=>{const c={id:'c'+Date.now().toString(36),creado:localISO(new Date())};CASES.unshift(c);saveCases();setCase(c);
-  logEv('Caso creado','Apertura del registro digital en a3Des 0.5',c.id);$('cf_titulo')?.focus()});
+  logEv('Caso creado','Apertura del registro digital en a3Des 0.6',c.id);$('cf_titulo')?.focus()});
 $('cform').addEventListener('change',e=>{const k=e.target.id.replace('cf_','');if(!CUR)return;const old=CUR[k]||'',v=e.target.value;if(old===v)return;
   CUR[k]=v;saveCases();const l=(CF.find(x=>x[0]===k)||[])[1]||k;logEv('Datos del caso',l+': '+(old?'«'+old+'» → ':'')+'«'+v+'»');updSub();
   $('clist').querySelector(`[data-cid="${CUR.id}"]`)&&($('clist').querySelector(`[data-cid="${CUR.id}"]`).textContent=caseName(CUR))});
@@ -755,10 +765,11 @@ function renderProt(){const R=allReg().filter(r=>r.kind==='photo');
   const evs=[...new Set(R.map(r=>r.evidencia).filter(Boolean))].sort((a,b)=>(+a||0)-(+b||0)||String(a).localeCompare(b));
   $('matrix').innerHTML=evs.length?`<tr><th>Evidencia</th>${PLANOS.slice(1).map(p=>`<th>${p.replace('Detalle con testigo métrico','Testigo')}</th>`).join('')}</tr>`+evs.map(ev=>`<tr><td>N° ${esc(ev)}</td>${PLANOS.slice(1).map(p=>R.some(r=>r.evidencia===ev&&r.plano===p)?'<td class="ok">✓</td>':'<td class="no">falta</td>').join('')}</tr>`).join(''):'<tr><td class="note">Cuando asignes números de evidencia a tus fotos, aquí verás qué planos faltan para cada una.</td></tr>'}
 function renderLog(){if(!CUR){$('log').innerHTML='';$('logState').textContent='';return}const L=readLog(CUR.id);$('logState').textContent=L.length+' registros';
-  $('log').innerHTML=L.slice().reverse().slice(0,60).map(e=>`<li><b>${esc(e.action||'Registro dañado')}</b> · ${esc(fdate(e.ts))}<br>${esc(e.detail||(e.cifrado?'Registro cifrado ilegible: la clave de este equipo no está disponible.':e.corrupt)||'')}<small>#${e.i} · ${esc((e.hash||'').slice(0,24))}…</small></li>`).join('')||'<p class="empty">Sin registros.</p>'}
+  $('log').innerHTML=L.slice().reverse().slice(0,60).map(e=>`<li><b>${esc(e.action||'Registro dañado')}</b> · ${esc(fdate(e.ts))}<br>${esc(e.detail||(e.cifrado?'Registro cifrado ilegible: la clave de este equipo no está disponible.':e.corrupt)||'')}<small>#${e.i} · ${esc((e.hash||'').slice(0,24))}…${e.firma?' · firmado':''}</small></li>`).join('')||'<p class="empty">Sin registros.</p>'}
 $('lver').addEventListener('click',async()=>{if(!CUR)return;const r=await verifyLog(CUR.id),el=$('lres');
-  el.className='ver '+(r.ok?'ok':'bad');el.textContent=r.ok?`Bitácora íntegra: ${r.n} registros encadenados correctamente.`:`ALERTA: la cadena se rompe en el registro ${r.at} de ${r.n}. La bitácora fue alterada.`;
-  logEv('Verificación de bitácora',r.ok?'íntegra ('+r.n+' registros)':'ROTA en registro '+r.at)});
+  const sg=logSig(CUR.id),sbad=sg&&(sg.invalidas||[]).length;
+  el.className='ver '+(r.ok&&!sbad?'ok':'bad');el.textContent=(r.ok?`Bitácora íntegra: ${r.n} registros encadenados correctamente.`:`ALERTA: la cadena se rompe en el registro ${r.at} de ${r.n}. La bitácora fue alterada.`)+(sg?' '+logSigText(sg):'');
+  logEv('Verificación de bitácora',(r.ok?'íntegra ('+r.n+' registros)':'ROTA en registro '+r.at)+(sg?' · firmas válidas '+sg.validas+'/'+sg.n+(sbad?' · '+sbad+' NO VÁLIDAS':''):''))});
 $('planos').innerHTML=PLANOS.map(p=>`<button type="button" role="radio" data-pl="${p}" aria-pressed="${p===PLANO}">${p}</button>`).join('');
 $('planos').addEventListener('click',e=>{const b=e.target.closest('[data-pl]');if(!b)return;PLANO=b.dataset.pl;for(const x of $('planos').children)x.setAttribute('aria-pressed',x===b)});
 // ---- seguridad ----
@@ -767,6 +778,7 @@ function secRead(){if(!NATIVE||!A3.secGet)return null;try{return SEC=JSON.parse(
 function secSummary(){const s=SEC||secRead();if(!s)return'Navegador: sin protección del equipo (usar la app Android).';
   return[s.vault?'Fichas, casos y bitácora cifrados en reposo con AES-256-GCM (clave en Android Keystore, '+s.vaultHw+')':'Cifrado en reposo NO disponible'+(s.vaultError?' ('+s.vaultError+')':''),
     s.lock?'bloqueo con huella/PIN activo':'sin bloqueo de la app',s.secure?'capturas de pantalla bloqueadas':'capturas de pantalla permitidas',
+    s.firma?'capturas y bitácora firmadas con ECDSA P-256 (clave '+s.firmaHw+', ID '+String(s.firmaClave).slice(0,16)+'…)':'firma digital NO disponible'+(s.firmaError?' ('+s.firmaError+')':''),
     'archivos originales sin cifrar para verificar su SHA-256'].join('; ')+'.'}
 function renderSec(){const s=secRead();if(!s)return;$('secForm').hidden=false;
   $('sLock').checked=s.lock;$('sSecure').checked=s.secure;$('sDebug').checked=s.debug;
@@ -774,7 +786,9 @@ function renderSec(){const s=secRead();if(!s)return;$('secForm').hidden=false;
   $('secState').textContent=s.lock?'bloqueo activo':'sin bloqueo';
   $('secInfo').textContent=(s.vault?'Cifrado en reposo activo (AES-256-GCM, clave '+s.vaultHw+' en el Keystore). ':'Cifrado en reposo no disponible en este equipo. ')+
     (s.deviceSecure?(s.biometric?'Huella disponible.':'Sin huella registrada: se usará el PIN o patrón.'):'El teléfono no tiene PIN ni huella: configúralos para poder bloquear la app.')+
-    ' Las fotos, videos y escaneos se guardan sin cifrar para que su huella SHA-256 siga verificable.'}
+    ' Las fotos, videos y escaneos se guardan sin cifrar para que su huella SHA-256 siga verificable.';
+  $('sigInfo').textContent=s.firma?`Firma digital: cada captura y cada registro de la bitácora se firman con ECDSA P-256. Clave del equipo ${s.firmaClave.slice(0,16)}… guardada en ${s.firmaHw}${s.firmaAtestada?' con certificado de atestación':''}. Exporta la clave pública y entrégala junto al informe para que un tercero pueda verificar las firmas.`:'Firma digital no disponible en este equipo'+(s.firmaError?': '+s.firmaError:'.');
+  $('sKey').disabled=!s.firma}
 function secSet(o){$('secMsg').className='ver';$('secMsg').textContent='Esperando verificación…';A3.secSet(JSON.stringify(o))}
 window.a3OnSec=r=>{$('secMsg').className='ver '+(r.ok?'ok':'bad');$('secMsg').textContent=r.msg;if(r.ok)logEv('Seguridad del equipo',r.msg);renderSec()};
 function initSec(){const s=secRead();if(!s)return;renderSec();
@@ -783,13 +797,18 @@ function initSec(){const s=secRead();if(!s)return;renderSec();
   $('sTime').addEventListener('change',e=>secSet({timeout:+e.target.value}));
   $('sSecure').addEventListener('change',e=>secSet({secure:e.target.checked}));
   $('sDebug').addEventListener('change',e=>secSet({debug:e.target.checked}));
-  $('sNow').addEventListener('click',()=>A3.lockNow())}
+  $('sNow').addEventListener('click',()=>A3.lockNow());
+  $('sKey').addEventListener('click',()=>{const p=A3.exportKey?A3.exportKey():'';$('secMsg').className='ver '+(p?'ok':'bad');$('secMsg').textContent=p?'Clave pública guardada en '+p:'No se pudo exportar la clave pública.';
+    if(p){let i={};try{i=JSON.parse(A3.sigInfo())}catch(e){}logEv('Exportación de clave pública','ID '+(i.clave||'')+' → '+p)}})}
 // ---- informe ----
 $('rep').addEventListener('click',async()=>{if(!CUR){$('repmsg').textContent='Primero crea o elige un caso.';return}
   $('repmsg').textContent='Verificando archivos y bitácora…';
   const R=allReg().slice().reverse(),now=new Date(),keepCur=cur;let okN=0;
-  const rows=R.map((r,i)=>{let st='Importado: huella calculada al importar';if(r.origen==='a3Des'&&NATIVE){const h=A3.verify(r.name);const ok=h&&h===r.sha256;if(ok)okN++;st=ok?'Íntegro':h?'HUELLA NO COINCIDE':'Archivo no encontrado'}
-    return{r,i:i+1,st}});
+  let sigN=0,sigOk=0;
+  const rows=R.map((r,i)=>{let st='Importado: huella calculada al importar',sg=null;if(r.origen==='a3Des'&&NATIVE){const h=A3.verify(r.name);const ok=h&&h===r.sha256;if(ok)okN++;st=ok?'Íntegro':h?'HUELLA NO COINCIDE':'Archivo no encontrado';
+      sg=sigOf(r);if(sg.estado!=='sin_firma'){sigN++;if(sg.estado==='valida'||sg.estado==='valida_otra')sigOk++}}
+    return{r,i:i+1,st,sg}});
+  const lsg=logSig(CUR.id);let KEY={};try{if(NATIVE&&A3.sigInfo)KEY=JSON.parse(A3.sigInfo())}catch(e){}
   const lv=await verifyLog(CUR.id),L=readLog(CUR.id);
   const P2=P.filter(p=>p.ms.length&&(!p.meta||p.meta.caseId===CUR.id));
   const nat=rows.filter(x=>x.r.origen==='a3Des').length;
@@ -802,21 +821,29 @@ $('rep').addEventListener('click',async()=>{if(!CUR){$('repmsg').textContent='Pr
   .hd{display:flex;align-items:center;gap:12px;border-bottom:3px solid #111;padding-bottom:8px}.hd img{width:46px;height:46px;border-radius:9px}.mut{color:#555;font-size:9pt}
   tr{page-break-inside:avoid}</style></head><body>
   <div class="hd"><img src="logo.svg" alt=""><div><h1><span>a</span>3D<span>es</span></h1><div>Informe de fijación digital del sitio del suceso</div></div></div>
-  <p class="mut">Generado el ${esc(fdate(localISO(now)))} · a3Des v0.5 · Algoritmo de huella: SHA-256</p>
+  <p class="mut">Generado el ${esc(fdate(localISO(now)))} · a3Des v0.6 · Huella: SHA-256 · Firma: ECDSA P-256</p>
   <h2>1. Antecedentes del caso</h2><table>${fld||'<tr><td>Sin datos registrados.</td></tr>'}</table>${CUR.notas?`<p><b>Observaciones:</b> ${esc(CUR.notas)}</p>`:''}
   <h2>2. Resumen de integridad</h2><table>
   <tr><th>Archivos capturados con a3Des</th><td>${nat} · íntegros: <span class="${okN===nat?'ok':'bad'}">${okN} de ${nat}</span></td></tr>
   <tr><th>Archivos importados</th><td>${rows.length-nat} (su huella se calculó al importarlos, no en el momento de la toma)</td></tr>
   <tr><th>Bitácora</th><td class="${lv.ok?'ok':'bad'}">${lv.ok?'Íntegra: '+lv.n+' registros encadenados':'ROTA en el registro '+lv.at+' de '+lv.n}</td></tr>
+  <tr><th>Firmas digitales de capturas</th><td>${sigN?`<span class="${sigOk===sigN?'ok':'bad'}">${sigOk} de ${sigN} válidas</span>`:'Sin capturas firmadas'}${nat-sigN>0?' · '+(nat-sigN)+' sin firma (anteriores a la v0.6)':''}</td></tr>
+  ${lsg?`<tr><th>Firmas de la bitácora</th><td class="${(lsg.invalidas||[]).length?'bad':''}">${esc(logSigText(lsg))}</td></tr>`:''}
   <tr><th>Protección del equipo</th><td>${esc(secSummary())}</td></tr>
   ${lv.ok&&lv.last?`<tr><th>Huella final de la bitácora</th><td><code>${lv.last}</code></td></tr>`:''}</table>
   <h2>3. Protocolo de fijación fotográfica</h2><table class="t"><tr>${PLANOS.map(p=>`<th>${p}</th>`).join('')}</tr><tr>${PLANOS.map(p=>`<td>${rows.filter(x=>x.r.kind==='photo'&&x.r.plano===p).length} fotos</td>`).join('')}</tr></table>
   <h2>4. Registro de capturas</h2><table class="t"><tr><th>N°</th><th>Vista</th><th>Archivo y contexto</th><th>Fecha, hora y GPS</th><th>Huella SHA-256 y estado</th></tr>
-  ${rows.map(({r,i,st})=>`<tr><td>${i}</td><td>${r.kind==='photo'&&r.url?`<img class="th" src="${esc(r.url)}">`:r.kind==='scan'?'Escaneo 3D':'Video'}</td><td>${esc(r.name)}${r.kind==='scan'?'<br><b>Paquete de escaneo 3D</b>: '+(r.frames||0)+' fotos con posición':''}${r.medidas&&r.medidas.length?'<br><b>Medición AR:</b> '+r.medidas.map(m=>m.n+') '+m.m.toFixed(3)+' m').join(', '):''}<br>${esc(r.plano||'')}${r.evidencia?' · Ev. N° '+esc(r.evidencia):''}<br><span class="mut">${r.origen==='a3Des'?'Capturado en a3Des':'Importado'}${r.device?' · '+esc(r.device):''}</span></td><td>${esc(fdate(r.time))}<br>${r.lat!=null?(+r.lat).toFixed(6)+', '+(+r.lon).toFixed(6)+(r.acc!=null?' (±'+Math.round(r.acc)+' m)':''):'Sin GPS'}</td><td><code>${esc(r.sha256||'')}</code><br><span class="${st==='Íntegro'?'ok':st.startsWith('Imp')?'':'bad'}">${esc(st)}</span></td></tr>`).join('')||'<tr><td colspan="5">Sin capturas.</td></tr>'}</table>
+  ${rows.map(({r,i,st,sg})=>`<tr><td>${i}</td><td>${r.kind==='photo'&&r.url?`<img class="th" src="${esc(r.url)}">`:r.kind==='scan'?'Escaneo 3D':'Video'}</td><td>${esc(r.name)}${r.kind==='scan'?'<br><b>Paquete de escaneo 3D</b>: '+(r.frames||0)+' fotos con posición':''}${r.medidas&&r.medidas.length?'<br><b>Medición AR:</b> '+r.medidas.map(m=>m.n+') '+m.m.toFixed(3)+' m').join(', '):''}<br>${esc(r.plano||'')}${r.evidencia?' · Ev. N° '+esc(r.evidencia):''}<br><span class="mut">${r.origen==='a3Des'?'Capturado en a3Des':'Importado'}${r.device?' · '+esc(r.device):''}</span></td><td>${esc(fdate(r.time))}<br>${r.lat!=null?(+r.lat).toFixed(6)+', '+(+r.lon).toFixed(6)+(r.acc!=null?' (±'+Math.round(r.acc)+' m)':''):'Sin GPS'}</td><td><code>${esc(r.sha256||'')}</code><br><span class="${st==='Íntegro'?'ok':st.startsWith('Imp')?'':'bad'}">${esc(st)}</span>${sg&&sg.estado!=='sin_firma'?`<br>Firma: <span class="${sg.estado.startsWith('valida')?'ok':'bad'}">${esc(sigWord(sg))}</span>`:''}</td></tr>`).join('')||'<tr><td colspan="5">Sin capturas.</td></tr>'}</table>
   <h2>5. Mediciones sobre imágenes</h2>${P2.length?P2.map(p=>`<p><b>${esc(p.name)}</b> · ${p.rect?'plano rectificado con rectángulo de '+p.rect.W+' × '+p.rect.H+' m':p.ref?'referencia simple de '+mfmt(p.ref.len):'sin escala'}</p><table class="t"><tr><th>N°</th><th>Medida</th></tr>${p.ms.map((m,k)=>`<tr><td>${k+1}</td><td>${mfmt((cur=p,meas(m.a,m.b)))}</td></tr>`).join('')}</table>`).join(''):'<p>Sin mediciones en esta sesión.</p>'}
   <p class="mut">Las mediciones sobre una fotografía son válidas solo en el plano de la referencia o del rectángulo usado para rectificar.</p>
   <h2>6. Bitácora completa</h2><table class="t"><tr><th>#</th><th>Fecha y hora</th><th>Acción</th><th>Detalle</th><th>Huella</th></tr>
-  ${L.map(e=>`<tr><td>${e.i}</td><td>${esc(fdate(e.ts))}</td><td>${esc(e.action||'')}</td><td>${esc(e.detail||e.corrupt||'')}</td><td><code>${esc((e.hash||'').slice(0,16))}…</code></td></tr>`).join('')}</table>
+  ${L.map(e=>`<tr><td>${e.i}</td><td>${esc(fdate(e.ts))}</td><td>${esc(e.action||'')}</td><td>${esc(e.detail||e.corrupt||'')}</td><td><code>${esc((e.hash||'').slice(0,16))}…</code>${e.firma?'<br><span class="mut">firmado</span>':''}</td></tr>`).join('')}</table>
+  <h2>7. Anexo: firma digital del equipo</h2>${KEY.clave?`<table>
+  <tr><th>Esquema</th><td>a3Des-firma-v1 · ECDSA sobre la curva P-256 con SHA-256 · firma DER en Base64</td></tr>
+  <tr><th>Equipo</th><td>${esc(KEY.equipo||'')} · clave guardada en ${esc(KEY.hardware||'')}${KEY.atestada?' · con cadena de atestación de Android':''}</td></tr>
+  <tr><th>ID de la clave (SHA-256 de la clave pública)</th><td><code>${esc(KEY.clave)}</code></td></tr>
+  <tr><th>Clave pública (PEM)</th><td><code style="white-space:pre-wrap">${esc(KEY.pem||'')}</code></td></tr></table>
+  <p class="mut">Cada captura lleva firmado el texto exacto de su ficha (archivo, huella SHA-256, fecha, GPS, equipo, plano y evidencia). Cada registro de la bitácora lleva firmada su huella encadenada. Con la clave pública y el archivo <i>.firma.json</i> exportado desde Registro, cualquier perito puede verificarlas con <i>verificar_firma.py</i> de la estación, sin la app.</p>`:'<p>Firma digital no disponible (informe generado fuera de la app Android o equipo sin Keystore).</p>'}
   <p class="mut" style="margin-top:24px">Este informe fue generado automáticamente. La huella SHA-256 permite comprobar que un archivo es idéntico al registrado: cualquier modificación, por mínima que sea, produce una huella distinta.</p>
   <p style="margin-top:40px">______________________________<br>${esc(CUR.perito||'Perito o investigador a cargo')}${CUR.unidad?'<br>'+esc(CUR.unidad):''}</p></body></html>`;
   cur=keepCur;

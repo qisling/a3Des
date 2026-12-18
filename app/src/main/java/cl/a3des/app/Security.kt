@@ -15,7 +15,7 @@ import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 
-const val APP_VERSION = "0.5"
+const val APP_VERSION = "0.6"
 
 /**
  * Preferencias de seguridad (no son secretas: solo dicen qué protecciones están activas).

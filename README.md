@@ -30,6 +30,13 @@ Sitio del suceso en 3D y realidad virtual, con cámara forense y cadena de custo
 - Corrección grave: la librería three.js no estaba incluida en el APK (la regla `build/` de .gitignore la excluía), lo que dejaba la interfaz sin funcionar.
 - Detalle técnico: [docs/seguridad.md](docs/seguridad.md).
 
+## v0.6 · Firma digital
+- Cada captura (foto, video, medición AR, escaneo 3D) y cada registro de la bitácora se firman con ECDSA P-256 usando una clave del Android Keystore (StrongBox o TEE, con certificado de atestación cuando el equipo lo entrega).
+- Verificación de firma en Registro, en la bitácora y en el informe PDF (nuevo Anexo 7 con la clave pública del equipo).
+- Exportar la clave pública (Caso › Seguridad del equipo) y la firma de cada archivo (Registro › Exportar firma) para verificarlas fuera de la app con `estacion/verificar_firma.py`; la estación comprueba la firma del paquete de escaneo automáticamente.
+- Lo capturado con versiones anteriores sigue funcionando y aparece como "sin firma"; no se firma retroactivamente.
+- Esquema detallado: [docs/firma-digital.md](docs/firma-digital.md).
+
 ## Próximas versiones
 - Reconstrucción directamente en el teléfono (Brush corre en Android).
 - Línea de tiempo del caso y exportación a CartiYA!.

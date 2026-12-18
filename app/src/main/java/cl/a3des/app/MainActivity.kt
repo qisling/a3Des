@@ -250,6 +250,8 @@ class MainActivity : FragmentActivity() {
                     put("locAgeS", (now.time - it.time) / 1000)
                 }
             }
+            // Firma digital ECDSA del equipo sobre el texto exacto de la ficha (ver Signer.kt).
+            Signer.signCapture(o.toString(), o.optString("time"))?.let { o.put("firma", it) }
             Vault.writeText(File(capDir, f.name + ".json"), o.toString())
             runOnUiThread { js("window.a3OnCapture&&a3OnCapture(${o})") }
         }
@@ -430,7 +432,15 @@ class MainActivity : FragmentActivity() {
         @JavascriptInterface fun logAppend(caseId: String, line: String): Boolean {
             val f = logFile(caseId) ?: return false
             return try {
-                val enc = Vault.encLine(line.replace("\n", " "))
+                // Firma el registro: cubre su huella encadenada (y con ella todo lo anterior).
+                val signed = try {
+                    val o = JSONObject(line)
+                    val h = o.optString("hash")
+                    if (h.length == 64 && o.has("i")) Signer.sign(Signer.logMsg(caseId, o.optInt("i"), h))?.let {
+                        o.put("firma", JSONObject().put("clave", Signer.keyId).put("sig", it)).toString()
+                    } ?: line else line
+                } catch (_: Exception) { line }
+                val enc = Vault.encLine(signed.replace("\n", " "))
                 synchronized(io) { java.io.FileOutputStream(f, true).use { it.write((enc + "\n").toByteArray()); it.fd.sync() } }
                 true
             } catch (e: Exception) { false }
@@ -523,9 +533,68 @@ class MainActivity : FragmentActivity() {
             }
         }
 
-        @JavascriptInterface fun saveFile(name: String, mime: String, base64: String): String {
+        @JavascriptInterface fun saveFile(name: String, mime: String, base64: String): String =
+            try { saveBytes(name, mime, Base64.decode(base64, Base64.DEFAULT)) } catch (e: Exception) { "" }
+
+        // ---- firma digital ----
+        private fun readSide(name: String): JSONObject? = try {
+            safe(name)?.let { JSONObject(Vault.readText(File(capDir, it.name + ".json"))) }
+        } catch (_: Exception) { null }
+
+        /** Verifica huella y firma de una captura. */
+        @JavascriptInterface fun sigCheck(name: String): String {
+            val side = readSide(name) ?: return JSONObject().put("estado", "error").put("texto", "No se pudo leer la ficha de la captura.").toString()
+            val h = safe(name)?.let { sha256(it) }
+            return Signer.checkCapture(side, h).put("sha256", h ?: "").toString()
+        }
+
+        /** Verifica las firmas de toda la bitácora de un caso. */
+        @JavascriptInterface fun logSigCheck(caseId: String): String {
+            val f = logFile(caseId) ?: return "{}"
+            Signer.available
+            var n = 0; var ok = 0; var none = 0; var other = 0; val bad = JSONArray()
+            if (f.exists()) synchronized(io) { f.readLines() }.filter { it.isNotBlank() }.forEach { l ->
+                n++
+                try {
+                    val o = JSONObject(Vault.decLine(l))
+                    val fi = o.optJSONObject("firma")
+                    when {
+                        fi == null -> none++
+                        fi.optString("clave") != Signer.keyId -> other++
+                        Signer.verify(Signer.logMsg(caseId, o.optInt("i"), o.optString("hash")), fi.optString("sig")) -> ok++
+                        else -> bad.put(o.optInt("i"))
+                    }
+                } catch (_: Exception) { bad.put(n - 1) }
+            }
+            return JSONObject().put("n", n).put("validas", ok).put("sinFirma", none).put("otraClave", other)
+                .put("invalidas", bad).put("clave", Signer.keyId).toString()
+        }
+
+        @JavascriptInterface fun sigInfo(): String =
+            Signer.publicInfo("${Build.MANUFACTURER} ${Build.MODEL}").also { it.remove("atestacion") }
+                .put("disponible", Signer.available).put("atestada", Signer.attested).toString()
+
+        /** Guarda en Descargas/a3Des la clave pública (PEM) y su ficha con la cadena de atestación. */
+        @JavascriptInterface fun exportKey(): String {
+            if (!Signer.available) return ""
+            val id = Signer.keyId.take(12)
+            val pem = saveBytes("a3des_clave_publica_$id.pem", "application/x-pem-file", Signer.pubPem().toByteArray())
+            val js = saveBytes("a3des_clave_publica_$id.json", "application/json",
+                Signer.publicInfo("${Build.MANUFACTURER} ${Build.MODEL}").toString(2).toByteArray())
+            return if (pem.isNotEmpty() && js.isNotEmpty()) "$pem (y su ficha .json)" else ""
+        }
+
+        /** Guarda junto al original un archivo .firma.json para verificarlo fuera de la app. */
+        @JavascriptInterface fun exportSig(name: String): String {
+            val side = readSide(name) ?: return ""
+            val fi = side.optJSONObject("firma") ?: return ""
+            val o = JSONObject().put("archivo", name).put("sha256", side.optString("sha256")).put("firma", fi)
+                .put("verificar", "python verificar_firma.py $name $name.firma.json [--clave clave.pem]")
+            return saveBytes("$name.firma.json", "application/json", o.toString(2).toByteArray())
+        }
+
+        private fun saveBytes(name: String, mime: String, bytes: ByteArray): String {
             return try {
-                val bytes = Base64.decode(base64, Base64.DEFAULT)
                 if (Build.VERSION.SDK_INT >= 29) {
                     val cv = ContentValues().apply {
                         put(MediaStore.Downloads.DISPLAY_NAME, name)
@@ -574,6 +643,11 @@ class MainActivity : FragmentActivity() {
                 put("vaultHw", Vault.hardware)
                 Vault.error?.let { put("vaultError", it) }
                 put("migrated", migrated)
+                put("firma", Signer.available)
+                put("firmaHw", Signer.hardware)
+                put("firmaClave", Signer.keyId)
+                put("firmaAtestada", Signer.attested)
+                Signer.error?.let { put("firmaError", it) }
             }.toString()
         }
 
