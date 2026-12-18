@@ -9,7 +9,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@200;800&family=Space+Grotesk:wght@500;600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
 @font-face{font-family:Manrope;font-weight:200;src:url(fonts/Manrope_200ExtraLight.ttf)}@font-face{font-family:Manrope;font-weight:800;src:url(fonts/Manrope_800ExtraBold.ttf)}
-:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0a0d18);--ink:light-dark(#10131a,#e8ebf5);--mut:light-dark(#5a6275,#9aa3b8);--zone:light-dark(#eef2ff,#141a2e);--line:light-dark(#d5dbec,#26304d);--co:#1240e0;--ev:#f5c400;--red:#d6262b}
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0a0d18);--ink:light-dark(#10131a,#e8ebf5);--mut:light-dark(#5a6275,#9aa3b8);--zone:light-dark(#eef2ff,#141a2e);--line:light-dark(#d5dbec,#26304d);--co:light-dark(#1d1e23,#E8892E);--ev:#f5c400;--red:#d6262b}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
@@ -22,7 +22,7 @@ button:focus-visible,.btn:focus-within{outline:3px solid var(--ev);outline-offse
 <body>
 
 <style>
-header{background:var(--co);color:#fff;padding:14px 16px;display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between}
+header{background:#16171b;color:#f4eee2;padding:14px 16px;display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between}
 header h1{font-size:32px}
 .wm{font-family:Manrope,Inter,system-ui,sans-serif;font-weight:200;letter-spacing:-.5px}.wm b{font-weight:800}
 header p{margin:2px 0 0;font-size:13px;opacity:.85}
@@ -44,7 +44,7 @@ header input{position:absolute;opacity:0;width:1px;height:1px}
 <style>
 .seg{display:flex;overflow-x:auto;max-width:100%;background:rgba(255,255,255,.18);border-radius:12px;padding:3px;gap:3px}
 .seg button{background:transparent!important;color:#fff!important;min-height:40px}
-.seg button[aria-pressed=true]{background:#fff!important;color:#10131a!important}
+.seg button[aria-pressed=true]{background:#f4eee2!important;color:#16171b!important}
 body.foto .only3d{display:none}
 </style>
 
@@ -70,7 +70,7 @@ main{display:grid;grid-template-columns:minmax(0,1fr)}
 #stage.stereo>*:not(canvas):not(#xstereo){display:none!important}
 #xstereo{display:none;position:absolute;top:8px;left:50%;transform:translateX(-50%);background:rgba(0,0,0,.55);color:#fff;border:0;min-height:36px;font-size:12px;z-index:3}
 #stage.stereo #xstereo{display:inline-flex}
-#vr button{position:static!important;left:auto!important;bottom:auto!important;width:auto!important;padding:0 14px!important;min-height:40px;font:600 13px Inter,sans-serif!important;background:var(--co)!important;color:#fff!important;border:0!important;border-radius:10px!important;opacity:1!important}
+#vr button{position:static!important;left:auto!important;bottom:auto!important;width:auto!important;padding:0 14px!important;min-height:40px;font:600 13px Inter,sans-serif!important;background:#E8892E!important;color:#fff!important;border:0!important;border-radius:10px!important;opacity:1!important}
 </style>
 <main>
 <section id="stage" aria-label="Visor 3D">
