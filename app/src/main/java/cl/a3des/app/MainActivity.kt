@@ -124,6 +124,7 @@ class MainActivity : FragmentActivity() {
         val ex = pendingExtra
         ex.put("frames", r.data?.getIntExtra("frames", 0) ?: 0).put("puntos", r.data?.getIntExtra("points", 0) ?: 0)
         r.data?.getStringExtra("preview")?.takeIf { it.isNotEmpty() }?.let { ex.put("preview", "$host/files/$it") }
+        r.data?.getStringExtra("fotos")?.takeIf { it.isNotEmpty() }?.let { ex.put("fotos", "$host/files/$it") }
         try { r.data?.getStringExtra("calidad")?.let { ex.put("calidad", JSONObject(it)) } } catch (_: Exception) {}
         finalizeCapture(File(capDir, name), "scan", ex)
     }

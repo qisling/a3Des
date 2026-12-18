@@ -2,6 +2,10 @@
 
 Formato: versión · fecha · cambios. Ninguna versión cambia el formato de los datos sin migración: lo capturado con versiones anteriores sigue funcionando y verificándose.
 
+## 0.13 · 18-12-2026 · Fotos en 3D
+- **Fotos en 3D:** al abrir un escaneo (*Registro › Ver en 3D*) se puede recorrer el sitio foto por foto. Cada fotografía aparece en la posición y dirección exactas donde se tomó (pose ARCore), alineada con los puntos, con transparencia ajustable y botones anterior/siguiente. Las posiciones de todas las fotos se marcan en celeste.
+- El escaneo guarda copias livianas de las fotos (máx. 1024 px, hasta 150) con su pose e intrínsecos; los originales siguen en el paquete sellado.
+
 ## 0.12.4 · 18-12-2026 · Vista previa del escaneo
 - **Ver en 3D** ahora muestra la vista previa como nube de puntos de colores leída directamente (sin depender del motor de splats), con la cantidad de puntos y avisos visibles si el escaneo no tiene vista previa o el archivo falta.
 - El botón *Ver en 3D* aparece en todos los escaneos y explica por qué no hay vista previa cuando ARCore detectó muy pocos puntos.

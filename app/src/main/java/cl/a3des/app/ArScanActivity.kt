@@ -482,6 +482,36 @@ class ArScanActivity : ComponentActivity(), GLSurfaceView.Renderer {
         .put("active_s", activeMs / 1000)
         .put("limit", limit ?: JSONObject.NULL)
 
+    /**
+     * Copias livianas de los fotogramas (máx. 1024 px) con su pose ARCore e intrínsecos escalados,
+     * para recorrer el sitio foto por foto en el visor del teléfono. Los originales siguen en el ZIP sellado.
+     */
+    private fun photoTour(out: File): Int {
+        val k = intr ?: return 0
+        out.mkdirs()
+        val W = k.getInt("width"); val H = k.getInt("height")
+        val step = maxOf(1, frames.length() / 150)
+        val arr = JSONArray(); var sc = 1.0; var ow = W; var oh = H
+        var i = 0
+        while (i < frames.length()) {
+            val fr = frames.getJSONObject(i); i += step
+            val src = File(dir, fr.getString("file")); if (!src.exists()) continue
+            val opt = BitmapFactory.Options().apply { inSampleSize = if (maxOf(W, H) > 2048) 4 else if (maxOf(W, H) > 1024) 2 else 1 }
+            val bmp = BitmapFactory.decodeFile(src.path, opt) ?: continue
+            sc = bmp.width.toDouble() / W; ow = bmp.width; oh = bmp.height
+            val name = src.name
+            FileOutputStream(File(out, name)).use { bmp.compress(android.graphics.Bitmap.CompressFormat.JPEG, 82, it) }
+            bmp.recycle()
+            arr.put(JSONObject().put("file", name).put("tx", fr.getDouble("tx")).put("ty", fr.getDouble("ty")).put("tz", fr.getDouble("tz"))
+                .put("qx", fr.getDouble("qx")).put("qy", fr.getDouble("qy")).put("qz", fr.getDouble("qz")).put("qw", fr.getDouble("qw")))
+        }
+        if (arr.length() == 0) return 0
+        val ki = JSONObject().put("fx", k.getDouble("fx") * sc).put("fy", k.getDouble("fy") * sc).put("cx", k.getDouble("cx") * sc).put("cy", k.getDouble("cy") * sc)
+            .put("width", ow).put("height", oh)
+        File(out, "fotos.json").writeText(JSONObject().put("intr", ki).put("frames", arr).toString())
+        return arr.length()
+    }
+
     private fun finishScan() {
         if (finishing) return
         if (n < 8) { toast("Faltan fotos: recorre el sitio hasta tener al menos 8."); return }
@@ -520,8 +550,11 @@ class ArScanActivity : ComponentActivity(), GLSurfaceView.Renderer {
                     }
                 }
                 if (nPrev > 0) prev.copyTo(File(capDir, zipName.removeSuffix(".zip") + "_preview_a3des.ply"), true)
+                setStatus("Preparando las fotos para el recorrido 3D…")
+                val fotosDir = zipName.removeSuffix(".zip") + "_fotos"
+                val nFotos = try { photoTour(File(capDir, fotosDir)) } catch (_: Exception) { 0 }
                 dir.deleteRecursively()
-                val res = Intent().putExtra("calidad", qualitySummary().toString()).putExtra("file", zipName).putExtra("preview", if (nPrev > 0) zipName.removeSuffix(".zip") + "_preview_a3des.ply" else "").putExtra("frames", n).putExtra("points", points.size)
+                val res = Intent().putExtra("calidad", qualitySummary().toString()).putExtra("file", zipName).putExtra("preview", if (nPrev > 0) zipName.removeSuffix(".zip") + "_preview_a3des.ply" else "").putExtra("frames", n).putExtra("points", points.size).putExtra("fotos", if (nFotos > 0) "$fotosDir/fotos.json" else "")
                 runOnUiThread { setResult(Activity.RESULT_OK, res); finish() }
             } catch (e: Exception) {
                 finishing = false; toast("Error al sellar: ${e.message}")
