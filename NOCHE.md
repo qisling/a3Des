@@ -91,3 +91,20 @@ Registro de las sesiones automáticas de 01 a 07 h. Cada sesión lee este archiv
 - El estado del visor (`revive3d:*` en localStorage) sigue sin cifrar y no está ligado al caso: la sección 5 usa la escena abierta al generar el informe.
 - `index.html` aún enlaza Google Fonts (sin conexión usa las fuentes locales o del sistema); revisar en el bloque de las 06 h.
 - Sin herramientas de selección con los controles del casco WebXR (solo caminar y girar).
+
+### 05 h · Informe pericial (v0.9) — completado
+**Hecho**
+- Informe PDF reestructurado (`repData()` verifica una vez y alimenta PDF y JSON; `buildReport()` arma el HTML): **portada** con unidad, datos del caso, fecha de emisión, identificador del informe (inicio de la huella final de la bitácora), conteo de material y sello de verificación verde/rojo; **índice** con enlaces; **3. Metodología y equipo**; **4. Protocolo** con matriz evidencia × plano (cuántas fotos o "falta"); **5. Kárdex fotográfico por evidencia** (fotos grandes 2 por fila, orden medio → primer plano → detalle, tipo/descripción/posición si la evidencia está marcada en la escena 3D, planos faltantes; al final la fijación general); **6. Mediciones AR**; **7. Escaneos 3D** con control de calidad; 8. Reconstrucción 3D; 9. Mediciones sobre imágenes; **Anexos A** (huellas completas, mismos N° que el kárdex), **B** (firma por captura con fecha y clave), **C** (bitácora), **D** (clave pública), **E** (referencia al JSON); firma y timbre; pie con caso y "Página X de Y" (márgenes de @page).
+- **Exportar datos (JSON)** (Caso › Informe): esquema `a3des-cartiya-v1` (caso, integridad, evidencias con fotos por plano, capturas con GPS/huella/firma/medidas AR/escaneo, escena 3D con distancias, trayectorias con incertidumbre, testigos y anotaciones, mediciones en fotos, bitácora completa). Se guarda en Descargas/a3Des con `A3.saveFile` (sin cambios en Kotlin) y se registra en la bitácora con la SHA-256 del archivo. En navegador se descarga.
+- "Caso creado" ya no dice "a3Des 0.6" fijo: usa la versión real. Versión 0.9 (versionCode 9, `APP_VERSION`).
+- Documentación: `docs/informe-pericial.md`, `docs/datos-cartiya.md`; README sección v0.9.
+
+**Probado**
+- `node --check` del módulo; Playwright (Chromium headless, servido por HTTP) con puente `A3` simulado (5 capturas: foto general con firma, evidencias 1 y 2, medición AR, escaneo con calidad, una con huella alterada) y en modo navegador: informe con 14 secciones, 4 fotos en kárdex, faltantes y "HUELLA NO COINCIDE" marcados, sello rojo; PDF renderizado y revisado visualmente (8 páginas, pie con paginación). JSON válido; la cadena de la bitácora exportada se recalculó en Python y coincide. Sin errores de página.
+- Compilación en GitHub Actions (rama `noche-05-informe`, luego main).
+
+**Pendiente / riesgos**
+- El esquema real de importación de CartiYA! no se conoce: el JSON es un formato base documentado; si CartiYA! exige otro (CSV/DXF), agregar un conversor.
+- Con muchas fotos el kárdex incluye todas a buen tamaño: en el P30 Pro, revisar memoria y tiempo del diálogo de impresión con ~150 fotos. Si fuera lento, reducir a miniaturas.
+- La paginación "Página X de Y" depende de la versión de Android System WebView (Chrome ≥ 131); si no la soporta, simplemente no aparece.
+- La sección 8 y `escena3d` siguen usando la escena abierta en el visor (no ligada al caso), igual que en la v0.8.
