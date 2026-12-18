@@ -26,6 +26,7 @@ Requisitos:
 import argparse
 import hashlib
 import json
+import os
 import shutil
 import subprocess
 import sys
@@ -36,7 +37,7 @@ from pathlib import Path
 
 import numpy as np
 
-VERSION = "0.12"
+VERSION = "0.13.2"
 
 
 def sha256(path: Path) -> str:
@@ -370,23 +371,70 @@ def escribir_splat_preliminar(path: Path, xyz, rgb, lado=0.012):
         f.write(data.tobytes())
 
 
+def dataset_brush(proj: Path, destino: Path) -> Path:
+    """Carpeta limpia para Brush: solo images/ y sparse/0 en formato texto.
+    Brush elige el modelo COLMAP con más fotos (en empate, el primero por nombre) y usa como
+    semilla el último .ply que encuentre; por eso no puede ver las carpetas auxiliares."""
+    import pycolmap
+    if destino.exists():
+        shutil.rmtree(destino)
+    sp = destino / "sparse" / "0"
+    sp.mkdir(parents=True)
+    pycolmap.Reconstruction(str(proj / "sparse" / "0")).write_text(str(sp))
+    src = proj / "images"
+    for f in src.rglob("*"):
+        if f.is_file():
+            d = destino / "images" / f.relative_to(src)
+            d.parent.mkdir(parents=True, exist_ok=True)
+            try:
+                os.link(f, d)          # sin duplicar espacio en disco
+            except OSError:
+                shutil.copy2(f, d)
+    return destino
+
+
+def buscar_brush() -> str | None:
+    aqui = Path(__file__).resolve().parent
+    for n in ("brush.exe", "brush", "brush_app.exe", "brush_app"):
+        if (aqui / n).exists():
+            return str(aqui / n)
+    return shutil.which("brush") or shutil.which("brush_app")
+
+
 def entrenar(proj: Path, salida: Path, pasos: int) -> Path | None:
-    brush = shutil.which("brush") or shutil.which("brush_app") or shutil.which("brush.exe")
+    brush = buscar_brush()
     if not brush:
         log("Brush no está instalado: se omite el modelo fotorrealista.")
-        log("Descárgalo de https://github.com/ArthurBrussee/brush/releases y vuelve a ejecutar,")
-        log(f"o abre la carpeta {proj} directamente en la app Brush.")
+        log("Ejecuta instalar_windows.bat (lo descarga solo) o deja brush.exe en la carpeta de la estación.")
         return None
+    salida = Path(salida).resolve()
+    ds = dataset_brush(Path(proj).resolve(), salida / "brush_datos")
+    exp = salida / "brush_export"
+    if exp.exists():
+        shutil.rmtree(exp)
     destino = salida / "a3des_escena.ply"
-    log(f"Entrenando Gaussian splatting con Brush ({pasos} pasos)…")
-    cmd = [brush, str(proj), "--total-train-iters", str(pasos), "--export-every", str(pasos),
-           "--export-path", str(salida), "--export-name", "a3des_escena.ply"]
-    r = subprocess.run(cmd)
-    if r.returncode != 0 or not destino.exists():
-        cands = sorted(salida.glob("*.ply"), key=lambda p: p.stat().st_mtime)
-        if cands:
-            cands[-1].rename(destino)
-    return destino if destino.exists() else None
+    if destino.exists():
+        destino.unlink()
+    log(f"Entrenando el modelo fotorrealista con Brush ({pasos} pasos). Puede tardar entre 10 y 60 minutos según la tarjeta de video…")
+    cmd = [brush, str(ds), "--total-train-iters", str(pasos), "--export-every", str(pasos),
+           "--export-path", str(exp), "--export-name", "a3des_escena.ply"]
+    t0 = time.time()
+    try:
+        r = subprocess.run(cmd)
+    except OSError as e:
+        log(f"No se pudo ejecutar Brush: {e}")
+        return None
+    res = exp / "a3des_escena.ply"
+    if r.returncode != 0:
+        log(f"Brush terminó con error (código {r.returncode}). No se entrega un modelo incompleto.")
+        return None
+    if not res.exists():
+        log("Brush terminó pero no generó el archivo del modelo.")
+        return None
+    shutil.move(str(res), str(destino))
+    shutil.rmtree(ds, ignore_errors=True)
+    log(f"Modelo fotorrealista listo en {round((time.time()-t0)/60,1)} min: {destino.name}")
+    return destino
 
 
 EXT_OK = {".jpg", ".jpeg", ".png", ".tif", ".tiff"}

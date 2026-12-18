@@ -2,6 +2,15 @@
 
 Formato: versión · fecha · cambios. Ninguna versión cambia el formato de los datos sin migración: lo capturado con versiones anteriores sigue funcionando y verificándose.
 
+## 0.13.2 · 18-12-2026 · Estación verificada contra Brush
+- **Corregido (4 fallas que habrían impedido o degradado el modelo fotorrealista):**
+  1. Brush elegía el modelo COLMAP auxiliar sin puntos 3D (desempate alfabético); ahora recibe una carpeta limpia con solo `images/` y `sparse/0`.
+  2. Brush tomaba como semilla el último `.ply` de la carpeta (una nube auxiliar); ya no ve archivos ajenos.
+  3. La ruta de exportación era relativa y Brush la resuelve desde otra carpeta; ahora es absoluta.
+  4. Si Brush fallaba, la estación podía renombrar otro archivo como modelo; ahora solo entrega el modelo si Brush termina sin errores.
+- La estación encuentra `brush.exe` en su propia carpeta aunque no esté en el PATH.
+- Verificado con el lector COLMAP oficial de Brush (compilado desde su código): 2 cámaras, 54 fotos y 14.004 puntos leídos sin errores. Verificadas también las 25 funciones del puente app↔interfaz (nombres y cantidad de argumentos).
+
 ## 0.13.1 · 18-12-2026 · Estación para Windows
 - `instalar_windows.bat`: muestra la tarjeta de video, instala las dependencias de Python y **descarga Brush automáticamente** (última versión para Windows).
 - `reconstruir.bat`: arrastrar el ZIP del escaneo, o el ZIP junto con una carpeta de fotos de cámara o dron.
