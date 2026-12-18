@@ -70,3 +70,24 @@ Registro de las sesiones automáticas de 01 a 07 h. Cada sesión lee este archiv
 - Umbrales calibrados en teoría, no en el P30 Pro: si descarta demasiado (escenas oscuras o muy lisas), ajustar `SHARP_*` y los límites de luminancia en `ArScanActivity` (constantes al inicio).
 - El anillo usa la dirección de la vista, no la posición alrededor de la evidencia; para escenas exteriores grandes podría complementarse con un mapa de recorrido.
 - La estación aún no usa `q` para ponderar fotos en COLMAP/Brush (posible mejora).
+
+### 04 h · Visor forense 3D (v0.8) — completado
+**Hecho**
+- **Capturar vista** (botón sobre el visor y en el panel): PNG de la vista actual con franja de datos (versión, fecha, caso, modelo, tipo de vista, escala). En Android se sella como evidencia con el nuevo puente `A3.saveCapture(kind, base64, extra)` → `finalizeCapture`: huella SHA-256, ficha cifrada `kind:"visor"` con objeto `visor` (modelo, vista, cámara, objetivo, FOV, conteos), firma ECDSA y registro en bitácora. Registro la muestra con insignia *Vista del visor 3D* (sin botón Medir); CSV de registro con tipo correcto; compartir/exportar con MIME `image/png`.
+- **Trayectoria con incertidumbre**: diálogo al crearla (±°, por defecto 5°) y botón Editar; cono translúcido desde el impacto hacia el origen + anillo en el origen; lista con radio de incertidumbre en el origen y descripción.
+- **Vistas de testigo guardadas** (T1, T2…) con altura de ojos y descripción propias, marcador en la escena, botón Ver para volver a esa vista.
+- **Anotaciones** (herramienta Nota) ancladas a puntos, editables.
+- Distancias con componente horizontal y desnivel. Deshacer/Borrar todo/planilla incluyen notas y testigos.
+- **Informe**: nueva sección 5 *Reconstrucción 3D* (vistas capturadas en grilla + tablas de evidencias, distancias, trayectorias con incertidumbre, testigos y anotaciones de la escena abierta, excepto la de ejemplo). Secciones siguientes renumeradas (firma pasa a Anexo 8).
+- **VR (WebXR)**: el mundo y sus marcas se escalan a metros calibrados durante la sesión (antes se veía en unidades del modelo si la escala no era 1) y la caminata usa velocidad real; se restaura al salir.
+- `APP_VERSION` corregido (seguía en "0.6"); versión 0.8 (versionCode 8). Documentación: `docs/visor-forense.md`; README sección v0.8.
+
+**Probado**
+- `node --check` del módulo; Playwright (Chrome headless, servido por HTTP) en modo navegador y con puente `A3` simulado: herramientas nuevas, nota, testigo, trayectoria nueva con ±3°, captura (PNG válido con franja), Registro, informe con sección 5. Sin errores de página (solo falla Google Fonts por la red del entorno).
+- Compilación en GitHub Actions (rama `noche-04-visor`, luego main).
+
+**Pendiente / riesgos**
+- Sin probar en el P30 Pro: captura con splats de Spark (se renderiza y lee el canvas en el mismo ciclo; si saliera negra, activar `preserveDrawingBuffer`).
+- El estado del visor (`revive3d:*` en localStorage) sigue sin cifrar y no está ligado al caso: la sección 5 usa la escena abierta al generar el informe.
+- `index.html` aún enlaza Google Fonts (sin conexión usa las fuentes locales o del sistema); revisar en el bloque de las 06 h.
+- Sin herramientas de selección con los controles del casco WebXR (solo caminar y girar).
