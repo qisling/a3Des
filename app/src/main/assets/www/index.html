@@ -59,8 +59,8 @@ main{display:grid;grid-template-columns:minmax(0,1fr)}
 #tools button{flex:none;background:rgba(255,255,255,.92);color:#10131a;border:0}
 #tools button[aria-pressed=true]{background:var(--ev);font-weight:600}
 #vr{position:absolute;top:56px;right:10px}
-#shot{position:absolute;top:56px;left:10px;background:rgba(255,255,255,.92);color:#10131a;border:0;font-size:13px;z-index:2}
-#stage.walking #shot{top:104px}
+#shot{position:absolute;bottom:136px;right:10px;background:rgba(255,255,255,.92);color:#10131a;border:0;font-size:13px;z-index:2}
+#stage.walking #shot{bottom:136px}
 #joy{position:absolute;left:16px;bottom:78px;width:120px;height:120px;border-radius:50%;background:rgba(255,255,255,.16);border:2px solid rgba(255,255,255,.55);touch-action:none;display:none;z-index:2}
 #joy i{position:absolute;left:50%;top:50%;width:52px;height:52px;margin:-26px;border-radius:50%;background:rgba(255,255,255,.92);pointer-events:none}
 #stage.walking #joy{display:block}
@@ -434,6 +434,27 @@ function fit(){
 function store(){try{localStorage.setItem('revive3d:'+S.sceneId,JSON.stringify(S))}catch(e){}}
 function restore(id,fallback){let d=null;try{d=JSON.parse(localStorage.getItem('revive3d:'+id))}catch(e){}S={...{ev:[],ms:[],notes:[],wit:[],ctl:[],scale:1,next:1,eye:1.6},...(d||fallback||{}),sceneId:id};for(const k of['ev','ms','notes','wit'])if(!Array.isArray(S[k]))S[k]=[];undo=[]}
 function loadDemo(){clearWorld();world.add(buildDemo());restore('demo',JSON.parse(JSON.stringify(DEMO)));fit();$('tag').textContent='Escena de ejemplo (montada)';draw();setMode('orbit')}
+// Lee un PLY binario (puntos o splat) y lo muestra como nube de puntos de colores. Devuelve la cantidad de puntos.
+function parsePly(buf){const u8=new Uint8Array(buf);let h='',i=0;
+  for(;i<Math.min(u8.length,65536);i++){h+=String.fromCharCode(u8[i]);if(h.endsWith('end_header\n'))break}
+  if(!h.endsWith('end_header\n'))throw new Error('archivo PLY no válido');
+  if(!/binary_little_endian/.test(h))throw new Error('formato PLY no compatible con la vista previa');
+  const n=+(h.match(/element vertex (\d+)/)||[])[1]||0,props=[],sz={float:4,float32:4,double:8,uchar:1,uint8:1,char:1,int8:1,short:2,int16:2,ushort:2,uint16:2,int:4,int32:4,uint:4,uint32:4};
+  const vs=h.slice(h.indexOf('element vertex')).split('\n').slice(1);
+  for(const l of vs){const m=l.match(/^property (\w+) (\w+)/);if(!m)break;props.push({t:m[1],name:m[2],o:0})}
+  let st=0;for(const p of props){p.o=st;st+=sz[p.t]||4}
+  const dv=new DataView(buf,i+1),get=(p,k)=>{const o=k*st+p.o;switch(p.t){case'float':case'float32':return dv.getFloat32(o,true);case'double':return dv.getFloat64(o,true);case'uchar':case'uint8':return dv.getUint8(o);case'short':case'int16':return dv.getInt16(o,true);case'ushort':case'uint16':return dv.getUint16(o,true);case'int':case'int32':return dv.getInt32(o,true);case'uint':case'uint32':return dv.getUint32(o,true);default:return dv.getInt8(o)}};
+  const P=Object.fromEntries(props.map(p=>[p.name,p])),pos=new Float32Array(n*3),col=new Float32Array(n*3),C0=.28209479;
+  for(let k=0;k<n;k++){pos[k*3]=get(P.x,k);pos[k*3+1]=get(P.y,k);pos[k*3+2]=get(P.z,k);
+    if(P.f_dc_0)for(let c=0;c<3;c++)col[k*3+c]=Math.min(1,Math.max(0,.5+C0*get(P['f_dc_'+c],k)));
+    else if(P.red)for(const [c,nm] of [[0,'red'],[1,'green'],[2,'blue']])col[k*3+c]=get(P[nm],k)/(P[nm].t==='float'?1:255);
+    else col.fill(.85,k*3,k*3+3)}
+  return{n,pos,col}}
+function loadPreviewPoints(buf,name){const {n,pos,col}=parsePly(buf);
+  if(!n){hint.textContent='La vista previa está vacía: el escaneo tiene muy pocos puntos.';return 0}
+  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(pos,3));g.setAttribute('color',new THREE.BufferAttribute(col,3));
+  const pts=new THREE.Points(g,new THREE.PointsMaterial({size:.03,vertexColors:true,sizeAttenuation:true}));
+  place(pts,name);hint.textContent='Vista previa: '+n.toLocaleString('es-CL')+' puntos detectados por el teléfono. Para el modelo fotorrealista procesa el paquete en la estación.';return n}
 function place(obj,name){
   clearWorld();const b=new THREE.Box3().setFromObject(obj),c=b.getCenter(new THREE.Vector3());
   obj.position.sub(new THREE.Vector3(c.x,b.min.y,c.z));world.add(obj);
@@ -821,11 +842,15 @@ function renderReg(){renderCaps();const R=allReg();$('rcount').textContent=R.len
     <code>SHA-256 ${esc(r.sha256||'no disponible')}</code>
     ${r.plano||r.evidencia?`<p><b>${esc(r.plano||'')}</b>${r.evidencia?' · Evidencia N° '+esc(r.evidencia):''}</p>`:''}
     <p class="ver" id="v_${esc(r.id)}"></p>
-    <div class="row">${r.origen==='a3Des'?`<button type="button" data-rv="${esc(r.id)}">Verificar</button><button type="button" data-rs="${esc(r.id)}">Compartir</button>${r.kind==='scan'?`${r.preview?`<button type="button" data-r3="${esc(r.id)}">Ver en 3D</button>`:''}<button type="button" data-rx="${esc(r.id)}">Guardar en Descargas</button>`:''}${r.firma?`<button type="button" data-rf="${esc(r.id)}">Exportar firma</button>`:''}`:''}${u&&r.kind!=='scan'&&r.kind!=='visor'?`<button type="button" data-rm="${esc(r.id)}">${r.kind==='video'?'Ver y medir':'Medir'}</button>`:''}</div></div></article>`}).join(''):'<p class="empty">Aún no hay capturas. Toma una foto o graba un video.</p>'}
+    <div class="row">${r.origen==='a3Des'?`<button type="button" data-rv="${esc(r.id)}">Verificar</button><button type="button" data-rs="${esc(r.id)}">Compartir</button>${r.kind==='scan'?`<button type="button" data-r3="${esc(r.id)}">Ver en 3D</button><button type="button" data-rx="${esc(r.id)}">Guardar en Descargas</button>`:''}${r.firma?`<button type="button" data-rf="${esc(r.id)}">Exportar firma</button>`:''}`:''}${u&&r.kind!=='scan'&&r.kind!=='visor'?`<button type="button" data-rm="${esc(r.id)}">${r.kind==='video'?'Ver y medir':'Medir'}</button>`:''}</div></div></article>`}).join(''):'<p class="empty">Aún no hay capturas. Toma una foto o graba un video.</p>'}
 $('rlist').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const R=allReg();
   const r=R.find(x=>x.id===(b.dataset.rv||b.dataset.rs||b.dataset.rm||b.dataset.rx||b.dataset.r3||b.dataset.rf));if(!r)return;
-  if(b.dataset.r3){showView('v3d');hint.textContent='Cargando la vista previa del escaneo…';
-    fetch(r.preview).then(x=>x.arrayBuffer()).then(buf=>loadSplat(buf,'a3des vista previa · '+r.name,'ply')).then(()=>logEv('Revisión 3D',r.name+' (vista previa en el teléfono)')).catch(e=>say('No se pudo abrir la vista previa: '+e.message));return}
+  if(b.dataset.r3){showView('v3d');
+    if(!r.preview){hint.textContent='Este escaneo no generó vista previa: ARCore detectó muy pocos puntos. Vuelve a escanear con más luz y recorriendo despacio superficies con textura. El paquete igual sirve para la estación.';return}
+    hint.textContent='Cargando la vista previa del escaneo…';
+    fetch(r.preview).then(x=>{if(!x.ok)throw new Error('archivo no encontrado ('+x.status+')');return x.arrayBuffer()})
+      .then(buf=>{const n=loadPreviewPoints(buf,'a3des vista previa · '+r.name);logEv('Revisión 3D',r.name+' (vista previa en el teléfono, '+n+' puntos)')})
+      .catch(e=>{hint.textContent='No se pudo abrir la vista previa: '+(e&&e.message||e)});return}
   if(b.dataset.rx){const path=A3.exportFile(r.name);rsay(path?'Copiado a '+path:'No se pudo copiar.');if(path)logEv('Exportación de paquete de escaneo',r.name+' → '+path)}
   if(b.dataset.rv){const h=A3.verify(r.name),v=$('v_'+r.id);const okv=h&&h===r.sha256;const sg=sigOf(r);const sOk=sg.estado==='valida'||sg.estado==='valida_otra',sNone=sg.estado==='sin_firma';
     if(okv){v.className='ver '+(sOk||sNone?'ok':'bad');v.textContent='Íntegro: la huella coincide con la de la captura. '+sg.texto}else{v.className='ver bad';v.textContent=(h?'ALERTA: la huella no coincide. El archivo fue modificado.':'No se encontró el archivo.')+' '+sg.texto}
@@ -960,7 +985,7 @@ function rep3d(rows){const vs=rows.filter(x=>x.r.kind==='visor');let h='';
     <table class="t"><tr><th>Control</th><th>Instrumento</th><th>Medida del instrumento</th><th>Medida en el modelo</th><th>Diferencia</th></tr>${C.map(c=>{const e=c.a&&c.b?ctlErr(c):null;return`<tr><td>C${c.n}${c.desc?' · '+esc(c.desc):''}</td><td>${esc(c.inst||'')}${c.serie?' N° '+esc(c.serie):''}${c.fecha?'<br>'+esc(fdate(c.fecha)):''}</td><td>${c.real.toFixed(3)} m</td><td>${e?e.model.toFixed(3)+' m':'sin vincular'}</td><td>${e?(e.d>=0?'+':'')+cm(e.d)+' ('+e.pct.toFixed(1)+' %)':''}</td></tr>`}).join('')}</table>`}
   return h}
 // ---- informe pericial (v0.9; ver docs/informe-pericial.md) ----
-const WEB_VER='0.12.3';
+const WEB_VER='0.12.4';
 function appInfo(){let i={};try{if(NATIVE)i=JSON.parse(A3.info())}catch(e){}return i}
 function appVer(){return appInfo().version||WEB_VER}
 const evKey=v=>String(v==null?'':v).trim();

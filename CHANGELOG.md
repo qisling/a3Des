@@ -2,6 +2,11 @@
 
 Formato: versión · fecha · cambios. Ninguna versión cambia el formato de los datos sin migración: lo capturado con versiones anteriores sigue funcionando y verificándose.
 
+## 0.12.4 · 18-12-2026 · Vista previa del escaneo
+- **Ver en 3D** ahora muestra la vista previa como nube de puntos de colores leída directamente (sin depender del motor de splats), con la cantidad de puntos y avisos visibles si el escaneo no tiene vista previa o el archivo falta.
+- El botón *Ver en 3D* aparece en todos los escaneos y explica por qué no hay vista previa cuando ARCore detectó muy pocos puntos.
+- *Capturar vista* ya no tapa los avisos del visor.
+
 ## 0.12.3 · 18-12-2026 · Corrección crítica de la cámara
 - **Corregido:** "Tomar foto" y "Grabar video" cerraban la app. La función del puente se llamaba a sí misma en vez de abrir la cámara (recursión infinita → `StackOverflowError`). Detectado gracias al registro de fallas de la 0.12.2.
 
