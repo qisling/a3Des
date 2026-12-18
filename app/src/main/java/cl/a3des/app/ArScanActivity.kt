@@ -407,11 +407,7 @@ class ArScanActivity : ComponentActivity(), GLSurfaceView.Renderer {
         return out
     }
 
-    private fun sha256(f: File): String {
-        val md = MessageDigest.getInstance("SHA-256")
-        FileInputStream(f).use { ins -> val b = ByteArray(1 shl 16); while (true) { val k = ins.read(b); if (k <= 0) break; md.update(b, 0, k) } }
-        return md.digest().joinToString("") { "%02x".format(it) }
-    }
+    private fun sha256(f: File): String = Integrity.sha256(f)
 
     /**
      * Vista previa: colorea cada punto 3D con un promedio ponderado de las fotos en que aparece

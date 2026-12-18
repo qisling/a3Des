@@ -258,14 +258,7 @@ class MainActivity : FragmentActivity() {
         }
     }
 
-    private fun sha256(f: File): String {
-        val md = MessageDigest.getInstance("SHA-256")
-        f.inputStream().use { ins ->
-            val buf = ByteArray(1 shl 16)
-            while (true) { val n = ins.read(buf); if (n <= 0) break; md.update(buf, 0, n) }
-        }
-        return md.digest().joinToString("") { "%02x".format(it) }
-    }
+    private fun sha256(f: File): String = Integrity.sha256(f)
 
     private fun js(code: String) = web.post { web.evaluateJavascript(code, null) }
 

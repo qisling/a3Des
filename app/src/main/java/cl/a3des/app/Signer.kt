@@ -145,7 +145,7 @@ object Signer {
             .put("pub", pubB64()).put("firmadoEn", at).put("msg", sidecarText).put("sig", sig)
     }
 
-    fun logMsg(caseId: String, i: Int, hash: String) = "a3Des-bitacora-v1\n$caseId\n$i\n$hash"
+    fun logMsg(caseId: String, i: Int, hash: String) = Integrity.logMsg(caseId, i, hash)
 
     /** Estado de la firma de una ficha (ya descifrada). */
     fun checkCapture(side: JSONObject, fileHash: String?): JSONObject {
@@ -180,5 +180,5 @@ object Signer {
         return o
     }
 
-    fun hex(b: ByteArray) = b.joinToString("") { "%02x".format(it) }
+    fun hex(b: ByteArray) = Integrity.hex(b)
 }

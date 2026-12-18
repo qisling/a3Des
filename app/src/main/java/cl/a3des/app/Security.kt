@@ -15,7 +15,7 @@ import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 
-const val APP_VERSION = "0.9"
+const val APP_VERSION = "0.10"
 
 /**
  * Preferencias de seguridad (no son secretas: solo dicen qué protecciones están activas).
@@ -112,19 +112,15 @@ object Vault {
 
     fun encrypt(plain: ByteArray): ByteArray? {
         val k = key() ?: return null
-        val c = Cipher.getInstance("AES/GCM/NoPadding")
-        c.init(Cipher.ENCRYPT_MODE, k)
-        return MAGIC + c.iv + c.doFinal(plain)
+        return Integrity.seal(k, plain)
     }
 
     fun decrypt(blob: ByteArray): ByteArray {
         val k = key() ?: throw IllegalStateException("Clave del Keystore no disponible")
-        val c = Cipher.getInstance("AES/GCM/NoPadding")
-        c.init(Cipher.DECRYPT_MODE, k, GCMParameterSpec(128, blob, MAGIC.size, 12))
-        return c.doFinal(blob, MAGIC.size + 12, blob.size - MAGIC.size - 12)
+        return Integrity.open(k, blob)
     }
 
-    fun isEncrypted(b: ByteArray) = b.size > MAGIC.size + 12 && b.copyOfRange(0, MAGIC.size).contentEquals(MAGIC)
+    fun isEncrypted(b: ByteArray) = Integrity.isSealed(b)
 
     /** Lee un archivo cifrado o en texto plano (compatibilidad con versiones anteriores). */
     fun readText(f: File): String {

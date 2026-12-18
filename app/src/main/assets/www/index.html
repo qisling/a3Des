@@ -880,7 +880,7 @@ function rep3d(rows){const vs=rows.filter(x=>x.r.kind==='visor');let h='';
   if(S.notes.length)h+=`<table class="t"><tr><th>Anotación</th><th>X · Y · Z (m)</th></tr>${S.notes.map(n=>`<tr><td>${esc(n.txt)}</td><td>${pos(n.p)}</td></tr>`).join('')}</table>`;
   return h}
 // ---- informe pericial (v0.9; ver docs/informe-pericial.md) ----
-const WEB_VER='0.9';
+const WEB_VER='0.10';
 function appInfo(){let i={};try{if(NATIVE)i=JSON.parse(A3.info())}catch(e){}return i}
 function appVer(){return appInfo().version||WEB_VER}
 const evKey=v=>String(v==null?'':v).trim();

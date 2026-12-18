@@ -16,8 +16,8 @@ jobs:
       - uses: gradle/actions/setup-gradle@v3
         with:
           gradle-version: '8.7'
-      - name: Compilar
-        run: gradle assembleDebug --no-daemon --stacktrace
+      - name: Pruebas unitarias y compilación
+        run: gradle testDebugUnitTest assembleDebug --no-daemon --stacktrace
       - name: Renombrar y empaquetar estación
         run: |
           cp app/build/outputs/apk/debug/app-debug.apk a3Des.apk
