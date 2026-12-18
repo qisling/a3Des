@@ -60,7 +60,7 @@ class MainActivity : ComponentActivity() {
     private var pendingExtra = JSONObject()
     private lateinit var loader: WebViewAssetLoader
     private var printWeb: WebView? = null
-    private val dataDir by lazy { File(filesDir, "data").apply { mkdirs() } }
+    private val a3Data by lazy { File(filesDir, "data").apply { mkdirs() } }
     private var fileCb: ValueCallback<Array<Uri>>? = null
     private var afterPerms: (() -> Unit)? = null
     private var lastLoc: Location? = null
@@ -216,16 +216,16 @@ class MainActivity : ComponentActivity() {
         @JavascriptInterface fun capture(kind: String, extra: String) { runOnUiThread { capture(kind, extra) } }
 
         // ---- casos ----
-        @JavascriptInterface fun casesGet(): String = File(dataDir, "cases.json").let { if (it.exists()) it.readText() else "[]" }
+        @JavascriptInterface fun casesGet(): String = File(a3Data, "cases.json").let { if (it.exists()) it.readText() else "[]" }
         @JavascriptInterface fun casesPut(json: String) {
-            val f = File(dataDir, "cases.json"); val tmp = File(dataDir, "cases.json.tmp")
+            val f = File(a3Data, "cases.json"); val tmp = File(a3Data, "cases.json.tmp")
             tmp.writeText(json); tmp.renameTo(f)
         }
 
         // ---- bitacora: archivo de solo-agregar por caso ----
         private fun logFile(caseId: String): File? {
             if (!caseId.matches(Regex("[A-Za-z0-9_-]{1,64}"))) return null
-            return File(dataDir, "log_$caseId.jsonl")
+            return File(a3Data, "log_$caseId.jsonl")
         }
         @JavascriptInterface fun logAppend(caseId: String, line: String): Boolean {
             val f = logFile(caseId) ?: return false
