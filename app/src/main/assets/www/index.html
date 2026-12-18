@@ -9,7 +9,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@200;800&family=Space+Grotesk:wght@500;600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
 @font-face{font-family:Manrope;font-weight:200;src:url(fonts/Manrope_200ExtraLight.ttf)}@font-face{font-family:Manrope;font-weight:800;src:url(fonts/Manrope_800ExtraBold.ttf)}
-:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0a0d18);--ink:light-dark(#10131a,#e8ebf5);--mut:light-dark(#5a6275,#9aa3b8);--zone:light-dark(#eef2ff,#141a2e);--line:light-dark(#d5dbec,#26304d);--co:light-dark(#1d1e23,#E8892E);--ev:#f5c400;--red:#d6262b}
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0a0d18);--ink:light-dark(#10131a,#e8ebf5);--mut:light-dark(#5a6275,#9aa3b8);--zone:light-dark(#f3efe7,#1f2026);--line:light-dark(#e0d9cb,#34353c);--co:light-dark(#1d1e23,#E8892E);--ev:#f5c400;--red:#d6262b}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
@@ -480,8 +480,10 @@ function tick(){const now=performance.now(),dt=Math.min((now-last)/1000,.1);last
   else controls.update();
   if(W.stereo&&stereoFx)stereoFx.render(scene,camera);else renderer.render(scene,camera)}
 function enterWalk(){if(stage.classList.contains('walking'))return;exitWit();const b=new THREE.Box3().setFromObject(world);W.floor=b.min.y;
-  const d=controls.target.clone().sub(camera.position);W.yaw=Math.atan2(-d.x,-d.z);W.pitch=0;
-  camera.position.set(controls.target.x,W.floor+S.eye/S.scale,controls.target.z);controls.enabled=false;stage.classList.add('walking')}
+  const sz=b.getSize(new THREE.Vector3()),half=Math.min(sz.x,sz.z)/2*.75;
+  const v=camera.position.clone().sub(controls.target).setY(0);if(v.lengthSq()<1e-6)v.set(0,0,1);v.setLength(half);
+  const p0=controls.target.clone().add(v);W.yaw=Math.atan2(v.x,v.z);W.pitch=-.12;
+  camera.position.set(p0.x,W.floor+S.eye/S.scale,p0.z);controls.enabled=false;stage.classList.add('walking')}
 function exitWalk(){if(!stage.classList.contains('walking'))return;setStereo(false);setGyro(false);stage.classList.remove('walking');W.jx=W.jy=0;
   const fw=new THREE.Vector3();camera.getWorldDirection(fw);controls.target.copy(camera.position).addScaledVector(fw,U*8);controls.enabled=true}
 renderer.domElement.addEventListener('pointerdown',e=>{if(W.stereo){W.hold=true;return}if(mode==='walk')W.drag={x:e.clientX,y:e.clientY}});
@@ -510,7 +512,7 @@ function setStereo(on){if(on===W.stereo)return;
 $('gyro').addEventListener('click',()=>setGyro(!W.gyro));
 $('cardb').addEventListener('click',()=>setStereo(true));
 $('xstereo').addEventListener('click',()=>setStereo(false));
-if(window.A3)$('vr').style.display='none';
+if(window.A3)$('vr').style.display='none';else setTimeout(()=>{const b=$('vr').querySelector('button,a');if(b&&/NOT SUPPORTED|HTTPS|NOT ALLOWED/i.test(b.textContent))$('vr').style.display='none'},1500);
 
 // ---- bottom actions ----
 $('undo').addEventListener('click',()=>{const id=undo.pop();if(id==null)return say('Nada que deshacer.');S.ev=S.ev.filter(x=>x.id!==id);S.ms=S.ms.filter(x=>x.id!==id);draw()});
