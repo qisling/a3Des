@@ -83,6 +83,7 @@ class ArScanActivity : ComponentActivity(), GLSurfaceView.Renderer {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        Sec.applyWindow(this)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         val stamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(started)
         dir = File(cacheDir, "scan_$stamp").apply { mkdirs() }

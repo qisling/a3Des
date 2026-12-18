@@ -32,7 +32,17 @@ import android.view.WindowManager
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
-import androidx.activity.ComponentActivity
+import androidx.fragment.app.FragmentActivity
+import androidx.biometric.BiometricManager
+import androidx.biometric.BiometricPrompt
+import android.app.KeyguardManager
+import android.graphics.Color
+import android.view.Gravity
+import android.view.View
+import android.widget.Button
+import android.widget.FrameLayout
+import android.widget.LinearLayout
+import android.widget.TextView
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
@@ -49,7 +59,7 @@ import java.util.Date
 import java.util.Locale
 import kotlin.concurrent.thread
 
-class MainActivity : ComponentActivity() {
+class MainActivity : FragmentActivity() {
 
     private lateinit var web: WebView
     private val host = "https://appassets.androidplatform.net"
@@ -64,6 +74,23 @@ class MainActivity : ComponentActivity() {
     private var fileCb: ValueCallback<Array<Uri>>? = null
     private var afterPerms: (() -> Unit)? = null
     private var lastLoc: Location? = null
+
+    // ---- bloqueo de la app ----
+    private lateinit var lockView: View
+    private lateinit var lockMsg: TextView
+    private var locked = false
+    private var unlockedOnce = false
+    private var bgAt = 0L
+    private var internalNav = false      // se abrió cámara, AR, selector, compartir o imprimir desde la app
+    private var authBusy = false
+    private var migrated = 0
+    private val io = Any()               // serializa escrituras de casos y bitácoras
+    private var onAuthOk: (() -> Unit)? = null
+    private var onAuthFail: ((String) -> Unit)? = null
+    private val credLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
+        authBusy = false
+        if (r.resultCode == RESULT_OK) authDone(true, "") else authDone(false, "Verificación cancelada")
+    }
 
     private val takePic = registerForActivityResult(ActivityResultContracts.TakePicture()) { onCaptured(it) }
     private val takeVid = registerForActivityResult(ActivityResultContracts.CaptureVideo()) { onCaptured(it) }
@@ -95,14 +122,20 @@ class MainActivity : ComponentActivity() {
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        WebView.setWebContentsDebuggingEnabled(true)
+        WebView.setWebContentsDebuggingEnabled(Sec.debug(this))
+        Sec.applyWindow(this)
         loader = WebViewAssetLoader.Builder()
             .addPathHandler("/assets/", WebViewAssetLoader.AssetsPathHandler(this))
             .addPathHandler("/files/", WebViewAssetLoader.InternalStoragePathHandler(this, capDir))
             .build()
 
         web = WebView(this)
-        setContentView(web)
+        lockView = buildLockView()
+        setContentView(FrameLayout(this).apply {
+            addView(web, FrameLayout.LayoutParams(-1, -1))
+            addView(lockView, FrameLayout.LayoutParams(-1, -1))
+        })
+        lockView.visibility = View.GONE
         with(web.settings) {
             javaScriptEnabled = true
             domStorageEnabled = true
@@ -126,14 +159,18 @@ class MainActivity : ComponentActivity() {
                 val intent = params.createIntent().apply {
                     if (params.mode == FileChooserParams.MODE_OPEN_MULTIPLE) putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true)
                 }
-                return try { pickFiles.launch(intent); true } catch (e: Exception) { fileCb = null; false }
+                return try { internalNav = true; pickFiles.launch(intent); true } catch (e: Exception) { fileCb = null; false }
             }
             override fun onGeolocationPermissionsShowPrompt(origin: String, callback: GeolocationPermissions.Callback) {
                 callback.invoke(origin, true, false)
             }
         }
         web.addJavascriptInterface(Bridge(), "A3")
-        web.loadUrl("$host/assets/www/index.html")
+        // Migra los metadatos antiguos (texto plano) a cifrado antes de cargar la interfaz.
+        thread {
+            migrated = try { synchronized(io) { Vault.migrate(capDir, a3Data) } } catch (_: Exception) { 0 }
+            runOnUiThread { web.loadUrl("$host/assets/www/index.html") }
+        }
 
         ensurePerms(arrayOf(Manifest.permission.CAMERA, Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)) {}
     }
@@ -169,6 +206,7 @@ class MainActivity : ComponentActivity() {
             val uri = FileProvider.getUriForFile(this, "$packageName.fileprovider", f)
             pendingFile = f; pendingKind = kind
             refreshLocation()
+            internalNav = true
             try {
                 if (kind == "video") takeVid.launch(uri) else takePic.launch(uri)
             } catch (e: Exception) {
@@ -202,7 +240,7 @@ class MainActivity : ComponentActivity() {
                 put("time", SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ssXXX", Locale.US).format(now))
                 put("epoch", now.time)
                 put("device", "${Build.MANUFACTURER} ${Build.MODEL}")
-                put("app", "a3Des 0.4")
+                put("app", "a3Des $APP_VERSION")
                 for (k in extra.keys()) if (!has(k)) put(k, extra.get(k))
                 lastLoc?.let {
                     put("lat", it.latitude); put("lon", it.longitude)
@@ -211,7 +249,7 @@ class MainActivity : ComponentActivity() {
                     put("locAgeS", (now.time - it.time) / 1000)
                 }
             }
-            File(capDir, f.name + ".json").writeText(o.toString())
+            Vault.writeText(File(capDir, f.name + ".json"), o.toString())
             runOnUiThread { js("window.a3OnCapture&&a3OnCapture(${o})") }
         }
     }
@@ -232,6 +270,108 @@ class MainActivity : ComponentActivity() {
         return if (f.canonicalPath.startsWith(capDir.canonicalPath + File.separator) && f.exists()) f else null
     }
 
+    // ================= BLOQUEO CON HUELLA / PIN =================
+    private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
+
+    private fun buildLockView(): View = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL
+        gravity = Gravity.CENTER
+        setBackgroundColor(Color.parseColor("#16171b"))
+        isClickable = true
+        setPadding(dp(32), dp(32), dp(32), dp(32))
+        addView(TextView(context).apply {
+            text = "a3Des"; textSize = 40f; setTextColor(Color.parseColor("#f4eee2"))
+            typeface = android.graphics.Typeface.DEFAULT_BOLD; gravity = Gravity.CENTER
+        })
+        lockMsg = TextView(context).apply {
+            text = "Aplicación bloqueada.\nContiene evidencia y datos reservados de casos."
+            textSize = 15f; setTextColor(Color.parseColor("#b9b2a5")); gravity = Gravity.CENTER
+            setPadding(0, dp(12), 0, dp(28))
+        }
+        addView(lockMsg)
+        addView(Button(context).apply {
+            text = "Desbloquear"; textSize = 17f; setTextColor(Color.WHITE)
+            setBackgroundColor(Color.parseColor("#E8892E"))
+            setPadding(dp(28), dp(12), dp(28), dp(12))
+            setOnClickListener { if (locked) promptUnlock() }
+        })
+    }
+
+    private fun deviceSecure(): Boolean =
+        (getSystemService(Context.KEYGUARD_SERVICE) as KeyguardManager).isDeviceSecure
+
+    private fun authDone(ok: Boolean, msg: String) {
+        val a = onAuthOk; val b = onAuthFail
+        onAuthOk = null; onAuthFail = null
+        if (ok) a?.invoke() else b?.invoke(msg)
+    }
+
+    /** Pide huella, rostro o el PIN/patrón del teléfono. */
+    private fun authenticate(reason: String, ok: () -> Unit, fail: (String) -> Unit) {
+        if (authBusy) return
+        onAuthOk = ok; onAuthFail = fail
+        if (Build.VERSION.SDK_INT < 28) {
+            @Suppress("DEPRECATION")
+            val i = (getSystemService(Context.KEYGUARD_SERVICE) as KeyguardManager)
+                .createConfirmDeviceCredentialIntent("a3Des", reason)
+            if (i == null) { authDone(false, "El teléfono no tiene bloqueo de pantalla"); return }
+            authBusy = true; internalNav = true
+            try { credLauncher.launch(i) } catch (e: Exception) { authBusy = false; authDone(false, "No se pudo abrir la verificación") }
+            return
+        }
+        val auth = BiometricManager.Authenticators.BIOMETRIC_WEAK or BiometricManager.Authenticators.DEVICE_CREDENTIAL
+        val info = BiometricPrompt.PromptInfo.Builder()
+            .setTitle("a3Des")
+            .setSubtitle(reason)
+            .setAllowedAuthenticators(auth)
+            .build()
+        val prompt = BiometricPrompt(this, ContextCompat.getMainExecutor(this), object : BiometricPrompt.AuthenticationCallback() {
+            override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) { authBusy = false; authDone(true, "") }
+            override fun onAuthenticationError(code: Int, err: CharSequence) { authBusy = false; authDone(false, err.toString()) }
+        })
+        authBusy = true
+        try { prompt.authenticate(info) } catch (e: Exception) { authBusy = false; authDone(false, e.message ?: "Error de verificación") }
+    }
+
+    private fun showLock() {
+        locked = true
+        web.visibility = View.INVISIBLE
+        lockView.visibility = View.VISIBLE
+        promptUnlock()
+    }
+
+    private fun promptUnlock() {
+        if (!deviceSecure()) {
+            // Sin PIN/huella configurados no hay con qué verificar: se entra, pero se advierte.
+            unlock()
+            Toast.makeText(this, "Bloqueo activado, pero el teléfono no tiene PIN ni huella configurados", Toast.LENGTH_LONG).show()
+            return
+        }
+        authenticate("Verifica tu identidad para abrir los casos", { unlock() }, { m -> lockMsg.text = "Aplicación bloqueada.\n$m" })
+    }
+
+    private fun unlock() {
+        locked = false; unlockedOnce = true
+        lockView.visibility = View.GONE
+        web.visibility = View.VISIBLE
+    }
+
+    override fun onStart() {
+        super.onStart()
+        Sec.applyWindow(this)
+        if (Sec.lock(this) && !locked && !authBusy) {
+            val away = System.currentTimeMillis() - bgAt
+            val must = !unlockedOnce || (if (internalNav) away > 10 * 60_000L else away >= Sec.timeoutS(this) * 1000L)
+            if (must) showLock()
+        }
+        internalNav = false
+    }
+
+    override fun onStop() {
+        super.onStop()
+        if (!isChangingConfigurations && !authBusy) bgAt = System.currentTimeMillis()
+    }
+
     inner class Bridge {
         @JavascriptInterface fun capture(kind: String, extra: String) { runOnUiThread { capture(kind, extra) } }
 
@@ -239,6 +379,7 @@ class MainActivity : ComponentActivity() {
             runOnUiThread {
                 ensurePerms(arrayOf(Manifest.permission.CAMERA)) {
                     pendingExtra = try { JSONObject(extra) } catch (e: Exception) { JSONObject() }
+                    internalNav = true
                     arLauncher.launch(Intent(this@MainActivity, ArMeasureActivity::class.java))
                 }
             }
@@ -248,6 +389,7 @@ class MainActivity : ComponentActivity() {
             runOnUiThread {
                 ensurePerms(arrayOf(Manifest.permission.CAMERA)) {
                     pendingExtra = try { JSONObject(extra) } catch (e: Exception) { JSONObject() }
+                    internalNav = true
                     scanLauncher.launch(Intent(this@MainActivity, ArScanActivity::class.java).putExtra("extra", extra))
                 }
             }
@@ -274,11 +416,10 @@ class MainActivity : ComponentActivity() {
         }
 
         // ---- casos ----
-        @JavascriptInterface fun casesGet(): String = File(a3Data, "cases.json").let { if (it.exists()) it.readText() else "[]" }
-        @JavascriptInterface fun casesPut(json: String) {
-            val f = File(a3Data, "cases.json"); val tmp = File(a3Data, "cases.json.tmp")
-            tmp.writeText(json); tmp.renameTo(f)
+        @JavascriptInterface fun casesGet(): String = synchronized(io) {
+            File(a3Data, "cases.json").let { if (it.exists()) try { Vault.readText(it) } catch (e: Exception) { "[]" } else "[]" }
         }
+        @JavascriptInterface fun casesPut(json: String) { synchronized(io) { Vault.writeText(File(a3Data, "cases.json"), json) } }
 
         // ---- bitacora: archivo de solo-agregar por caso ----
         private fun logFile(caseId: String): File? {
@@ -287,19 +428,28 @@ class MainActivity : ComponentActivity() {
         }
         @JavascriptInterface fun logAppend(caseId: String, line: String): Boolean {
             val f = logFile(caseId) ?: return false
-            return try { java.io.FileOutputStream(f, true).use { it.write((line.replace("\n", " ") + "\n").toByteArray()); it.fd.sync() }; true } catch (e: Exception) { false }
+            return try {
+                val enc = Vault.encLine(line.replace("\n", " "))
+                synchronized(io) { java.io.FileOutputStream(f, true).use { it.write((enc + "\n").toByteArray()); it.fd.sync() } }
+                true
+            } catch (e: Exception) { false }
         }
         @JavascriptInterface fun logRead(caseId: String): String {
             val f = logFile(caseId) ?: return "[]"
             if (!f.exists()) return "[]"
             val arr = JSONArray()
-            f.readLines().filter { it.isNotBlank() }.forEach { try { arr.put(JSONObject(it)) } catch (_: Exception) { arr.put(JSONObject().put("corrupt", it)) } }
+            val lines = synchronized(io) { f.readLines() }
+            lines.filter { it.isNotBlank() }.forEach {
+                try { arr.put(JSONObject(Vault.decLine(it))) }
+                catch (_: Exception) { arr.put(JSONObject().put("corrupt", it.take(200)).put("cifrado", it.startsWith("A3E1:"))) }
+            }
             return arr.toString()
         }
 
         // ---- informe: imprimir / guardar como PDF ----
         @JavascriptInterface fun print(html: String, title: String) {
             runOnUiThread {
+                internalNav = true
                 val w = WebView(this@MainActivity)
                 w.settings.javaScriptEnabled = false
                 w.webViewClient = object : WebViewClient() {
@@ -324,14 +474,14 @@ class MainActivity : ComponentActivity() {
                 put("android", Build.VERSION.RELEASE)
                 put("sdk", Build.VERSION.SDK_INT)
                 put("arcore", ar)
-                put("version", "0.4")
+                put("version", APP_VERSION)
             }.toString()
         }
 
         @JavascriptInterface fun list(): String {
             val arr = JSONArray()
             capDir.listFiles { f -> f.name.endsWith(".json") }?.sortedByDescending { it.name }?.forEach {
-                try { arr.put(JSONObject(it.readText())) } catch (_: Exception) { }
+                try { arr.put(JSONObject(Vault.readText(it))) } catch (_: Exception) { }
             }
             return arr.toString()
         }
@@ -347,6 +497,7 @@ class MainActivity : ComponentActivity() {
                     putExtra(Intent.EXTRA_STREAM, uri)
                     addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                 }
+                internalNav = true
                 startActivity(Intent.createChooser(i, "Compartir evidencia"))
             }
         }
@@ -354,6 +505,7 @@ class MainActivity : ComponentActivity() {
         @JavascriptInterface fun shareText(text: String) {
             runOnUiThread {
                 val i = Intent(Intent.ACTION_SEND).apply { type = "text/plain"; putExtra(Intent.EXTRA_TEXT, text) }
+                internalNav = true
                 startActivity(Intent.createChooser(i, "Compartir"))
             }
         }
@@ -399,6 +551,49 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+
+        // ---- seguridad ----
+        @JavascriptInterface fun secGet(): String {
+            val bm = BiometricManager.from(this@MainActivity)
+            val bio = bm.canAuthenticate(BiometricManager.Authenticators.BIOMETRIC_WEAK) == BiometricManager.BIOMETRIC_SUCCESS
+            return JSONObject().apply {
+                put("lock", Sec.lock(this@MainActivity))
+                put("secure", Sec.secure(this@MainActivity))
+                put("timeout", Sec.timeoutS(this@MainActivity))
+                put("debug", Sec.debug(this@MainActivity))
+                put("deviceSecure", deviceSecure())
+                put("biometric", bio)
+                put("vault", Vault.available)
+                put("vaultHw", Vault.hardware)
+                Vault.error?.let { put("vaultError", it) }
+                put("migrated", migrated)
+            }.toString()
+        }
+
+        /** Cambia la configuración; activar o desactivar el bloqueo exige verificar identidad. */
+        @JavascriptInterface fun secSet(json: String) {
+            val o = try { JSONObject(json) } catch (e: Exception) { return }
+            runOnUiThread {
+                fun reply(ok: Boolean, msg: String) = js("window.a3OnSec&&a3OnSec(${JSONObject().put("ok", ok).put("msg", msg)})")
+                fun applyRest() {
+                    Sec.set(this@MainActivity,
+                        secure = if (o.has("secure")) o.optBoolean("secure") else null,
+                        timeoutS = if (o.has("timeout")) o.optInt("timeout", 60) else null,
+                        debug = if (o.has("debug")) o.optBoolean("debug") else null)
+                    Sec.applyWindow(this@MainActivity)
+                    if (o.has("debug")) WebView.setWebContentsDebuggingEnabled(o.optBoolean("debug"))
+                }
+                val wantLock = if (o.has("lock")) o.optBoolean("lock") else null
+                if (wantLock == null || wantLock == Sec.lock(this@MainActivity)) { applyRest(); reply(true, "Configuración guardada"); return@runOnUiThread }
+                if (!deviceSecure()) { reply(false, "Primero configura un PIN, patrón o huella en los ajustes del teléfono"); return@runOnUiThread }
+                authenticate(if (wantLock) "Confirma para activar el bloqueo" else "Confirma para desactivar el bloqueo", {
+                    Sec.set(this@MainActivity, lock = wantLock); unlockedOnce = true; applyRest()
+                    reply(true, if (wantLock) "Bloqueo activado" else "Bloqueo desactivado")
+                }, { m -> reply(false, "No se cambió el bloqueo: $m") })
+            }
+        }
+
+        @JavascriptInterface fun lockNow() { runOnUiThread { if (Sec.lock(this@MainActivity)) showLock() } }
 
         @JavascriptInterface fun toast(text: String) {
             runOnUiThread { Toast.makeText(this@MainActivity, text, Toast.LENGTH_SHORT).show() }

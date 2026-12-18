@@ -74,6 +74,7 @@ class ArMeasureActivity : ComponentActivity(), GLSurfaceView.Renderer {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        Sec.applyWindow(this)
         val root = FrameLayout(this)
         glView = GLSurfaceView(this).apply {
             preserveEGLContextOnPause = true
