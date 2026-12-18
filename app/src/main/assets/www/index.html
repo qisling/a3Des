@@ -57,6 +57,17 @@ main{display:grid;grid-template-columns:minmax(0,1fr)}
 #tools button{flex:none;background:rgba(255,255,255,.92);color:#10131a;border:0}
 #tools button[aria-pressed=true]{background:var(--ev);font-weight:600}
 #vr{position:absolute;top:56px;right:10px}
+#joy{position:absolute;left:16px;bottom:78px;width:120px;height:120px;border-radius:50%;background:rgba(255,255,255,.16);border:2px solid rgba(255,255,255,.55);touch-action:none;display:none;z-index:2}
+#joy i{position:absolute;left:50%;top:50%;width:52px;height:52px;margin:-26px;border-radius:50%;background:rgba(255,255,255,.92);pointer-events:none}
+#stage.walking #joy{display:block}
+#vopts{position:absolute;right:10px;top:104px;display:none;flex-direction:column;gap:6px;align-items:flex-end}
+#stage.walking #vopts{display:flex}
+#vopts button{background:rgba(255,255,255,.92);color:#10131a;border:0;font-size:13px}
+#vopts button[aria-pressed=true]{background:var(--ev);font-weight:600}
+#stage.stereo{position:fixed;inset:0;z-index:1000;height:100%!important;min-height:0}
+#stage.stereo>*:not(canvas):not(#xstereo){display:none!important}
+#xstereo{display:none;position:absolute;top:8px;left:50%;transform:translateX(-50%);background:rgba(0,0,0,.55);color:#fff;border:0;min-height:36px;font-size:12px;z-index:3}
+#stage.stereo #xstereo{display:inline-flex}
 #vr button{position:static!important;left:auto!important;bottom:auto!important;width:auto!important;padding:0 14px!important;min-height:40px;font:600 13px Inter,sans-serif!important;background:var(--co)!important;color:#fff!important;border:0!important;border-radius:10px!important;opacity:1!important}
 </style>
 <main>
@@ -64,6 +75,9 @@ main{display:grid;grid-template-columns:minmax(0,1fr)}
   <div id="hint">Cargando visor…</div>
   <div id="tag"></div>
   <div id="vr"></div>
+  <div id="joy" aria-label="Joystick para caminar"><i></i></div>
+  <div id="vopts"><button id="gyro" type="button" aria-pressed="false">Mirar moviendo el teléfono</button><button id="cardb" type="button">VR con visor de celular</button></div>
+  <button id="xstereo" type="button">Salir del visor</button>
   <nav id="tools" aria-label="Herramientas"></nav>
 </section>
 
@@ -227,11 +241,12 @@ import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {OBJLoader} from 'three/addons/loaders/OBJLoader.js';
 import {PLYLoader} from 'three/addons/loaders/PLYLoader.js';
 import {VRButton} from 'three/addons/webxr/VRButton.js';
+import {StereoEffect} from 'three/addons/effects/StereoEffect.js';
 {
 const $=i=>document.getElementById(i);
 const stage=$('stage'),hint=$('hint');
 const TIPOS=['Vaina','Proyectil','Arma','Mancha pardo-rojiza','Huella','Celular o dispositivo','Documento','Prenda','Impacto','Otro'];
-const MODOS=[['orbit','Recorrer','Arrastra para girar, pellizca para acercar.'],['ev','Evidencia','Toca una superficie para fijar una evidencia.'],['dist','Medir','Toca dos puntos para medir la distancia.'],['tray','Trayectoria','Toca el origen y luego el punto de impacto.'],['wit','Testigo','Toca el piso donde estaba el testigo para ver desde su altura.'],['scale','Escala','Toca dos puntos de medida conocida (ej. una huincha) para calibrar.']];
+const MODOS=[['orbit','Recorrer','Arrastra para girar, pellizca para acercar.'],['walk','Caminar','Usa el joystick para avanzar y arrastra para mirar. Toca el piso para saltar a ese punto.'],['ev','Evidencia','Toca una superficie para fijar una evidencia.'],['dist','Medir','Toca dos puntos para medir la distancia.'],['tray','Trayectoria','Toca el origen y luego el punto de impacto.'],['wit','Testigo','Toca el piso donde estaba el testigo para ver desde su altura.'],['scale','Escala','Toca dos puntos de medida conocida (ej. una huincha) para calibrar.']];
 let S={sceneId:'demo',ev:[],ms:[],scale:1,next:1,eye:1.6},mode='orbit',pend=null,undo=[],U=.15,saved=null;
 
 // ---- three ----
@@ -248,8 +263,8 @@ const world=new THREE.Group(),annot=new THREE.Group();scene.add(world,annot);
 const temp=new THREE.Group();scene.add(temp);
 try{$('vr').appendChild(VRButton.createButton(renderer))}catch(e){}
 
-const ro=new ResizeObserver(()=>{const w=stage.clientWidth,h=stage.clientHeight;renderer.setSize(w,h);camera.aspect=w/h;camera.updateProjectionMatrix()});ro.observe(stage);
-renderer.setAnimationLoop(()=>{controls.update();renderer.render(scene,camera)});
+const ro=new ResizeObserver(()=>resize());ro.observe(stage);
+renderer.setAnimationLoop(()=>tick());
 
 // ---- helpers ----
 const V=a=>new THREE.Vector3(...a),A=v=>[+v.x.toFixed(3),+v.y.toFixed(3),+v.z.toFixed(3)];
@@ -372,7 +387,7 @@ function evForm(p,it){
 // ---- tools ----
 $('tools').innerHTML=MODOS.map(([k,l])=>`<button type="button" data-m="${k}">${l}</button>`).join('');
 $('tools').addEventListener('click',e=>{const b=e.target.closest('button');if(b)setMode(b.dataset.m)});
-function setMode(k){mode=k;pend=null;temp.clear();
+function setMode(k){mode=k;pend=null;temp.clear();if(k==='walk')enterWalk();else exitWalk();
   for(const b of $('tools').children)b.setAttribute('aria-pressed',b.dataset.m===k);
   hint.textContent=(MODOS.find(x=>x[0]===k)[2])+(saved?' · Estás en vista de testigo: toca Recorrer para salir.':'');
   if(k==='orbit')exitWit()}
@@ -386,6 +401,7 @@ renderer.domElement.addEventListener('pointerup',e=>{
   if(!down||Math.hypot(e.clientX-down.x,e.clientY-down.y)>6||mode==='orbit')return;down=null;
   const h=pick(e);if(!h){hint.textContent='No tocaste ninguna superficie. Intenta de nuevo.';return}
   const p=h.point.clone();
+  if(mode==='walk'){if(W.stereo)return;if(p.y<camera.position.y-S.eye/S.scale*.5){camera.position.set(p.x,p.y+S.eye/S.scale,p.z);W.floor=p.y;hint.textContent='Te moviste a ese punto.'}return}
   if(mode==='ev')return evForm(p);
   if(mode==='wit'){if(!saved)saved={c:camera.position.clone(),t:controls.target.clone()};
     const fw=controls.target.clone().sub(camera.position).setY(0);if(fw.lengthSq()<1e-6)fw.set(0,0,-1);fw.setLength(.01);
@@ -398,6 +414,49 @@ renderer.domElement.addEventListener('pointerup',e=>{
       const r=parseFloat($('fr').value),ey=parseFloat($('fe').value);if(ey>0)S.eye=ey;
       if(!(r>0)){draw();return}S.scale=r/md;draw();say('Escala calibrada. Todas las medidas se actualizaron.')});setMode('orbit');return}
   const id=S.next++;S.ms.push({id,kind:mode==='tray'?'tray':'dist',a:A(a),b:A(b)});undo.push(id);draw();setMode(mode)});
+
+// ---- caminar y VR sin casco ----
+const W={yaw:0,pitch:0,jx:0,jy:0,gyro:false,gq:null,off:0,stereo:false,hold:false,drag:null,floor:0};
+let stereoFx=null,last=performance.now();
+function resize(){const w=stage.clientWidth,h=stage.clientHeight;if(!w||!h)return;if(W.stereo&&stereoFx)stereoFx.setSize(w,h);else renderer.setSize(w,h);camera.aspect=w/h;camera.updateProjectionMatrix()}
+function tick(){const now=performance.now(),dt=Math.min((now-last)/1000,.1);last=now;
+  if(stage.classList.contains('walking')){let f=-W.jy,r=W.jx;if(W.stereo)f=W.hold?1:0;
+    if(f||r){const d=new THREE.Vector3();camera.getWorldDirection(d);d.y=0;if(d.lengthSq()<1e-6)d.set(0,0,-1);d.normalize();const rt=new THREE.Vector3(-d.z,0,d.x),sp=1.3/S.scale*dt;camera.position.addScaledVector(d,f*sp).addScaledVector(rt,r*sp)}
+    if(W.gyro&&W.gq)camera.quaternion.setFromAxisAngle(new THREE.Vector3(0,1,0),W.off).multiply(W.gq);else camera.rotation.set(W.pitch,W.yaw,0,'YXZ')}
+  else controls.update();
+  if(W.stereo&&stereoFx)stereoFx.render(scene,camera);else renderer.render(scene,camera)}
+function enterWalk(){if(stage.classList.contains('walking'))return;exitWit();const b=new THREE.Box3().setFromObject(world);W.floor=b.min.y;
+  const d=controls.target.clone().sub(camera.position);W.yaw=Math.atan2(-d.x,-d.z);W.pitch=0;
+  camera.position.set(controls.target.x,W.floor+S.eye/S.scale,controls.target.z);controls.enabled=false;stage.classList.add('walking')}
+function exitWalk(){if(!stage.classList.contains('walking'))return;setStereo(false);setGyro(false);stage.classList.remove('walking');W.jx=W.jy=0;
+  const fw=new THREE.Vector3();camera.getWorldDirection(fw);controls.target.copy(camera.position).addScaledVector(fw,U*8);controls.enabled=true}
+renderer.domElement.addEventListener('pointerdown',e=>{if(W.stereo){W.hold=true;return}if(mode==='walk')W.drag={x:e.clientX,y:e.clientY}});
+addEventListener('pointerup',()=>{W.hold=false;W.drag=null});addEventListener('pointercancel',()=>{W.hold=false;W.drag=null});
+renderer.domElement.addEventListener('pointermove',e=>{if(!W.drag||mode!=='walk')return;const dx=e.clientX-W.drag.x,dy=e.clientY-W.drag.y;W.drag={x:e.clientX,y:e.clientY};
+  if(W.gyro)W.off+=dx*.005;else{W.yaw+=dx*.005;W.pitch=Math.max(-1.4,Math.min(1.4,W.pitch+dy*.005))}});
+const joy=$('joy'),knob=joy.firstElementChild;
+function jm(e){const r=joy.getBoundingClientRect(),R=r.width/2;let x=(e.clientX-r.left-R)/R,y=(e.clientY-r.top-R)/R;const l=Math.hypot(x,y);if(l>1){x/=l;y/=l}W.jx=x;W.jy=y;knob.style.transform=`translate(${x*R*.6}px,${y*R*.6}px)`}
+joy.addEventListener('pointerdown',e=>{e.stopPropagation();joy.setPointerCapture(e.pointerId);jm(e)});
+joy.addEventListener('pointermove',e=>{if(joy.hasPointerCapture(e.pointerId))jm(e)});
+for(const t of['pointerup','pointercancel'])joy.addEventListener(t,()=>{W.jx=W.jy=0;knob.style.transform=''});
+function onOri(e){if(e.alpha==null)return;const g=Math.PI/180;
+  const q=new THREE.Quaternion().setFromEuler(new THREE.Euler(e.beta*g,e.alpha*g,-e.gamma*g,'YXZ'));
+  q.multiply(new THREE.Quaternion(-Math.SQRT1_2,0,0,Math.SQRT1_2));
+  const o=((screen.orientation&&screen.orientation.angle)||window.orientation||0)*g;q.multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,0,1),-o));
+  if(!W.gq)W.off=W.yaw-new THREE.Euler().setFromQuaternion(q,'YXZ').y;W.gq=q}
+async function setGyro(on){if(on===W.gyro)return;
+  if(on){try{if(typeof DeviceOrientationEvent!=='undefined'&&DeviceOrientationEvent.requestPermission&&await DeviceOrientationEvent.requestPermission()!=='granted')return}catch(e){}
+    W.gq=null;addEventListener('deviceorientation',onOri);W.gyro=true;setTimeout(()=>{if(W.gyro&&!W.gq)hint.textContent='Este equipo no entrega datos de orientación.'},1500)}
+  else{removeEventListener('deviceorientation',onOri);if(W.gq){const eu=new THREE.Euler().setFromQuaternion(camera.quaternion,'YXZ');W.yaw=eu.y;W.pitch=0}W.gq=null;W.gyro=false}
+  $('gyro').setAttribute('aria-pressed',W.gyro)}
+function setStereo(on){if(on===W.stereo)return;
+  if(on){if(!stereoFx)stereoFx=new StereoEffect(renderer);stereoFx.setEyeSeparation(.064/S.scale);setGyro(true)}
+  W.stereo=on;W.hold=false;stage.classList.toggle('stereo',on);try{window.A3?.immersive?.(on)}catch(e){}
+  requestAnimationFrame(resize)}
+$('gyro').addEventListener('click',()=>setGyro(!W.gyro));
+$('cardb').addEventListener('click',()=>setStereo(true));
+$('xstereo').addEventListener('click',()=>setStereo(false));
+if(window.A3)$('vr').style.display='none';
 
 // ---- bottom actions ----
 $('undo').addEventListener('click',()=>{const id=undo.pop();if(id==null)return say('Nada que deshacer.');S.ev=S.ev.filter(x=>x.id!==id);S.ms=S.ms.filter(x=>x.id!==id);draw()});

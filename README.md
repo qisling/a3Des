@@ -14,3 +14,10 @@ Sitio del suceso en 3D y realidad virtual, con cámara forense y cadena de custo
 ## Próximas versiones
 - v0.3: medición AR en vivo (ARCore) y detección de sensor de profundidad.
 - v0.4: grabación con posiciones ARCore para reconstrucción 3D a escala.
+
+## Recorrer la escena
+- **Recorrer:** vista orbital (girar, acercar).
+- **Caminar:** primera persona a altura de ojos, con joystick; arrastrar para mirar; tocar el piso para saltar a ese punto.
+- **Mirar moviendo el teléfono:** usa el giroscopio.
+- **VR con visor de celular:** pantalla dividida para visores tipo cartón; mantener presionado para avanzar hacia donde miras.
+- **Meta Quest u otro casco:** abrir la versión web en el navegador del casco y usar el botón VR (WebXR).
