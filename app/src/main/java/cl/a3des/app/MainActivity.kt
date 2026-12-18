@@ -25,6 +25,8 @@ import android.webkit.WebResourceResponse
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.Toast
+import android.print.PrintAttributes
+import android.print.PrintManager
 import android.content.pm.ActivityInfo
 import android.view.WindowManager
 import androidx.core.view.WindowCompat
@@ -55,6 +57,10 @@ class MainActivity : ComponentActivity() {
 
     private var pendingFile: File? = null
     private var pendingKind = ""
+    private var pendingExtra = JSONObject()
+    private lateinit var loader: WebViewAssetLoader
+    private var printWeb: WebView? = null
+    private val dataDir by lazy { File(filesDir, "data").apply { mkdirs() } }
     private var fileCb: ValueCallback<Array<Uri>>? = null
     private var afterPerms: (() -> Unit)? = null
     private var lastLoc: Location? = null
@@ -74,7 +80,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         WebView.setWebContentsDebuggingEnabled(true)
-        val loader = WebViewAssetLoader.Builder()
+        loader = WebViewAssetLoader.Builder()
             .addPathHandler("/assets/", WebViewAssetLoader.AssetsPathHandler(this))
             .addPathHandler("/files/", WebViewAssetLoader.InternalStoragePathHandler(this, capDir))
             .build()
@@ -139,7 +145,8 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    private fun capture(kind: String) {
+    private fun capture(kind: String, extra: String) {
+        pendingExtra = try { JSONObject(extra) } catch (e: Exception) { JSONObject() }
         ensurePerms(arrayOf(Manifest.permission.CAMERA)) {
             val stamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date())
             val f = File(capDir, "a3des_${stamp}" + if (kind == "video") ".mp4" else ".jpg")
@@ -175,6 +182,8 @@ class MainActivity : ComponentActivity() {
                 put("time", SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ssXXX", Locale.US).format(now))
                 put("epoch", now.time)
                 put("device", "${Build.MANUFACTURER} ${Build.MODEL}")
+                put("app", "a3Des 0.3")
+                for (k in pendingExtra.keys()) if (!has(k)) put(k, pendingExtra.get(k))
                 lastLoc?.let {
                     put("lat", it.latitude); put("lon", it.longitude)
                     if (it.hasAccuracy()) put("acc", it.accuracy.toDouble())
@@ -204,7 +213,50 @@ class MainActivity : ComponentActivity() {
     }
 
     inner class Bridge {
-        @JavascriptInterface fun capture(kind: String) { runOnUiThread { capture(kind) } }
+        @JavascriptInterface fun capture(kind: String, extra: String) { runOnUiThread { capture(kind, extra) } }
+
+        // ---- casos ----
+        @JavascriptInterface fun casesGet(): String = File(dataDir, "cases.json").let { if (it.exists()) it.readText() else "[]" }
+        @JavascriptInterface fun casesPut(json: String) {
+            val f = File(dataDir, "cases.json"); val tmp = File(dataDir, "cases.json.tmp")
+            tmp.writeText(json); tmp.renameTo(f)
+        }
+
+        // ---- bitacora: archivo de solo-agregar por caso ----
+        private fun logFile(caseId: String): File? {
+            if (!caseId.matches(Regex("[A-Za-z0-9_-]{1,64}"))) return null
+            return File(dataDir, "log_$caseId.jsonl")
+        }
+        @JavascriptInterface fun logAppend(caseId: String, line: String): Boolean {
+            val f = logFile(caseId) ?: return false
+            return try { java.io.FileOutputStream(f, true).use { it.write((line.replace("\n", " ") + "\n").toByteArray()); it.fd.sync() }; true } catch (e: Exception) { false }
+        }
+        @JavascriptInterface fun logRead(caseId: String): String {
+            val f = logFile(caseId) ?: return "[]"
+            if (!f.exists()) return "[]"
+            val arr = JSONArray()
+            f.readLines().filter { it.isNotBlank() }.forEach { try { arr.put(JSONObject(it)) } catch (_: Exception) { arr.put(JSONObject().put("corrupt", it)) } }
+            return arr.toString()
+        }
+
+        // ---- informe: imprimir / guardar como PDF ----
+        @JavascriptInterface fun print(html: String, title: String) {
+            runOnUiThread {
+                val w = WebView(this@MainActivity)
+                w.settings.javaScriptEnabled = false
+                w.webViewClient = object : WebViewClient() {
+                    override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? =
+                        loader.shouldInterceptRequest(request.url)
+                    override fun onPageFinished(view: WebView, url: String) {
+                        val pm = getSystemService(Context.PRINT_SERVICE) as PrintManager
+                        val attrs = PrintAttributes.Builder().setMediaSize(PrintAttributes.MediaSize.NA_LETTER).build()
+                        pm.print(title, view.createPrintDocumentAdapter(title), attrs)
+                    }
+                }
+                printWeb = w
+                w.loadDataWithBaseURL("$host/assets/www/", html, "text/html", "utf-8", null)
+            }
+        }
 
         @JavascriptInterface fun info(): String {
             val ar = try { ArCoreApk.getInstance().checkAvailability(this@MainActivity).name } catch (e: Exception) { "ERROR" }
@@ -214,7 +266,7 @@ class MainActivity : ComponentActivity() {
                 put("android", Build.VERSION.RELEASE)
                 put("sdk", Build.VERSION.SDK_INT)
                 put("arcore", ar)
-                put("version", "0.2")
+                put("version", "0.3")
             }.toString()
         }
 

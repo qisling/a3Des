@@ -1,21 +1,21 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 108 108" width="512" height="512">
-<defs>
-<radialGradient id="bg" cx="54" cy="40" r="80" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#2a2c33"/><stop offset="1" stop-color="#121318"/></radialGradient>
-<radialGradient id="fire" cx="54" cy="63" r="9" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#ffd27a"/><stop offset=".45" stop-color="#e8962e" stop-opacity=".85"/><stop offset="1" stop-color="#e8962e" stop-opacity="0"/></radialGradient>
-<linearGradient id="col" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#b9ad94"/><stop offset=".55" stop-color="#f3ede0"/><stop offset="1" stop-color="#cfc4ad"/></linearGradient>
-<linearGradient id="band" x1="28" y1="0" x2="80" y2="0" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#b3a78e"/><stop offset=".5" stop-color="#efe8d9"/><stop offset="1" stop-color="#b3a78e"/></linearGradient>
-</defs>
-<rect width="108" height="108" fill="url(#bg)"/>
-<path d="M36,36 L72,36 L72,70 L36,70 Z" fill="#1b1c21"/>
-<circle cx="54" cy="61" r="10" fill="url(#fire)"/>
-<path d="M54,53.5 C55,56.5 57.6,58.6 57.6,61.6 A3.6,3.6 0 0 1 50.4,61.6 C50.4,59.6 51.6,58.4 52.4,57.2 C52.6,58.4 53.2,59 53.8,59.2 C53.6,57.4 53.6,55.4 54,53.5 Z" fill="#ffd27a"/>
-<rect x="31.5" y="36" width="4" height="34" fill="url(#col)"/>
-<rect x="42.5" y="37" width="6" height="34.5" fill="url(#col)"/>
-<rect x="59.5" y="37" width="6" height="34.5" fill="url(#col)"/>
-<rect x="72.5" y="36" width="4" height="34" fill="url(#col)"/>
-<path d="M29,27 Q54,31 79,27 L79,28.6 Q54,32.6 29,28.6 Z" fill="#f3ede0"/>
-<path d="M28,29.5 Q54,34 80,29.5 L80,35 Q54,39.5 28,35 Z" fill="url(#band)"/>
-<path d="M27,69.5 Q54,74 81,69.5 L81,73.5 Q54,78 27,73.5 Z" fill="url(#band)"/>
-<path d="M24,74.5 Q54,79.5 84,74.5 L84,79 Q54,84 24,79 Z" fill="#cfc4ad"/>
-<path d="M38,79.4 Q48,80.6 57,79.6 Q64,79 71,79.4" stroke="#a99d84" stroke-width=".5" fill="none"/>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><defs>
+<radialGradient id="BG" cx="256" cy="200" r="420" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#2E2F36"/><stop offset="1" stop-color="#131418"/></radialGradient>
+<linearGradient id="wall" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FBF6EC"/><stop offset="1" stop-color="#E3D7BF"/></linearGradient>
+<linearGradient id="floor" x1="0" y1="286" x2="0" y2="512" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#D9CDB4"/><stop offset=".55" stop-color="#6E685C"/><stop offset="1" stop-color="#2A2925"/></linearGradient>
+<linearGradient id="ceil" x1="0" y1="186" x2="0" y2="0" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#4A4842"/><stop offset="1" stop-color="#17181B"/></linearGradient>
+<linearGradient id="lw" x1="206" y1="0" x2="0" y2="0" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#8F887A"/><stop offset="1" stop-color="#1E1F23"/></linearGradient>
+<linearGradient id="rw" x1="306" y1="0" x2="512" y2="0" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#7C766A"/><stop offset="1" stop-color="#18191C"/></linearGradient>
+<radialGradient id="glow" cx="256" cy="236" r="120" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#FFF6E3" stop-opacity=".55"/><stop offset="1" stop-color="#FFF6E3" stop-opacity="0"/></radialGradient>
+<linearGradient id="up" x1="0" y1="100" x2="0" y2="340" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#FBF6EC"/><stop offset="1" stop-color="#DCD0B8"/></linearGradient>
+<linearGradient id="flat" x1="96" y1="0" x2="416" y2="0" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#CFC3AA"/><stop offset="1" stop-color="#A59A84"/></linearGradient>
+<radialGradient id="emb" cx="0" cy="0" r="1"><stop offset="0" stop-color="#FFC46B"/><stop offset="1" stop-color="#E8892E"/></radialGradient>
+<filter id="soft" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="10"/></filter>
+</defs><clipPath id="CU"><rect width="512" height="512" rx="112"/></clipPath>
+<g clip-path="url(#CU)"><rect width="512" height="512" fill="url(#BG)"/><polygon points="0,0 512,0 306,186 206,186" fill="url(#ceil)"/>
+<polygon points="0,0 206,186 206,286 0,512" fill="url(#lw)"/>
+<polygon points="512,0 512,512 306,286 306,186" fill="url(#rw)"/>
+<polygon points="206,286 306,286 512,512 0,512" fill="url(#floor)"/>
+<rect x="206" y="186" width="100" height="100" fill="url(#wall)"/>
+<circle cx="256" cy="236" r="120" fill="url(#glow)"/>
+<ellipse cx="256" cy="372" rx="16" ry="5" fill="#000" opacity=".35"/>
+<circle cx="256" cy="360" r="11" fill="#E8892E"/></g></svg>

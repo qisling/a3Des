@@ -6,8 +6,9 @@
 <title>a3Des</title>
 <meta name="claude:search" content="Prototipo de app para revisar un sitio del suceso en 3D y realidad virtual. Se abre un modelo escaneado o una escena de ejemplo montada, se marcan evidencias numeradas, se miden distancias y trayectorias, se calibra la escala y se ve la escena desde la altura de un testigo. También permite tomar fotos o grabar video y medir sobre la imagen con referencia o rectificación de perspectiva de cuatro puntos. Visor 3D con panel de fijación y exportación de planilla, estilo ficha técnica azul cobalto.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@200;800&family=Space+Grotesk:wght@500;600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
+@font-face{font-family:Manrope;font-weight:200;src:url(fonts/Manrope_200ExtraLight.ttf)}@font-face{font-family:Manrope;font-weight:800;src:url(fonts/Manrope_800ExtraBold.ttf)}
 :root{color-scheme:light dark;--bg:light-dark(#ffffff,#0a0d18);--ink:light-dark(#10131a,#e8ebf5);--mut:light-dark(#5a6275,#9aa3b8);--zone:light-dark(#eef2ff,#141a2e);--line:light-dark(#d5dbec,#26304d);--co:#1240e0;--ev:#f5c400;--red:#d6262b}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
@@ -23,6 +24,7 @@ button:focus-visible,.btn:focus-within{outline:3px solid var(--ev);outline-offse
 <style>
 header{background:var(--co);color:#fff;padding:14px 16px;display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between}
 header h1{font-size:32px}
+.wm{font-family:Manrope,Inter,system-ui,sans-serif;font-weight:200;letter-spacing:-.5px}.wm b{font-weight:800}
 header p{margin:2px 0 0;font-size:13px;opacity:.85}
 header .acts{display:flex;gap:8px;flex-wrap:wrap}
 header .btn,header button{background:#fff;color:#10131a;border:0}
@@ -30,17 +32,17 @@ header input{position:absolute;opacity:0;width:1px;height:1px}
 </style>
 <header>
   <div>
-    <h1 style="display:flex;align-items:center;gap:10px"><img src="logo.svg" alt="" width="40" height="40" style="border-radius:10px">a3Des</h1>
-    <p>Sitio del suceso en 3D y VR · v0.2</p>
+    <h1 style="display:flex;align-items:center;gap:10px"><img src="logo.svg" alt="" width="40" height="40" style="border-radius:10px"><span class="wm">a<b>3D</b>es</span></h1>
+    <p id="sub">Sitio del suceso en 3D y VR · v0.3</p>
   </div>
   <div class="acts">
-    <div class="seg" role="tablist"><button id="v3d" type="button" aria-pressed="true">Escena 3D</button><button id="vfoto" type="button" aria-pressed="false">Fotos y video</button><button id="vreg" type="button" aria-pressed="false">Registro</button></div>
+    <div class="seg" role="tablist"><button id="vcaso" type="button" aria-pressed="false">Caso</button><button id="v3d" type="button" aria-pressed="true">Escena 3D</button><button id="vfoto" type="button" aria-pressed="false">Fotos</button><button id="vreg" type="button" aria-pressed="false">Registro</button></div>
     <label class="btn only3d" for="file">Abrir escaneo<input id="file" type="file" accept=".glb,.gltf,.obj,.ply"></label>
     <button id="demo" class="only3d" type="button">Escena de ejemplo</button>
   </div>
 </header>
 <style>
-.seg{display:flex;background:rgba(255,255,255,.18);border-radius:12px;padding:3px;gap:3px}
+.seg{display:flex;overflow-x:auto;max-width:100%;background:rgba(255,255,255,.18);border-radius:12px;padding:3px;gap:3px}
 .seg button{background:transparent!important;color:#fff!important;min-height:40px}
 .seg button[aria-pressed=true]{background:#fff!important;color:#10131a!important}
 body.foto .only3d{display:none}
@@ -205,8 +207,60 @@ header{padding-top:max(14px,env(safe-area-inset-top))}
 .rc .row{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}.rc .row button{min-height:40px;font-size:13px;padding:0 10px}
 .ver{font-weight:600}.ver.ok{color:#14804a}.ver.bad{color:var(--red)}
 </style>
+<style>
+#caso{padding:16px;display:grid;gap:18px;max-width:1240px;margin:0 auto;grid-template-columns:minmax(0,1fr)}
+@media(min-width:960px){#caso{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
+#caso[hidden]{display:none}
+.card{border:1px solid var(--line);border-radius:14px;padding:16px;display:grid;gap:10px;align-content:start}
+.card h2{font-size:22px;display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap}
+.card h2 small{font:500 13px Inter;color:var(--mut)}
+.fg{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,220px),1fr));gap:10px}
+.fg label,.evn{display:grid;gap:4px;font-size:13px;color:var(--mut)}
+.fg input,.fg select,.fg textarea,.evn input{font:16px Inter,sans-serif;padding:10px;border-radius:10px;border:1px solid var(--line);background:var(--zone);color:var(--ink);min-height:44px;width:100%}
+.fg .wide{grid-column:1/-1}
+.prot{display:grid;gap:6px;margin:0;padding:0;list-style:none}
+.prot li{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:10px;align-items:center;padding:8px 10px;border-radius:10px;background:var(--zone);font-size:14px}
+.prot i{font-style:normal;font-weight:700;width:1.4em;text-align:center}.prot .ok{color:#14804a}.prot .no{color:var(--red)}
+.mx{width:100%;border-collapse:collapse;font-size:13px}.mx th,.mx td{border-bottom:1px solid var(--line);padding:6px;text-align:center}.mx th:first-child,.mx td:first-child{text-align:start}
+.log{display:grid;gap:6px;margin:0;padding:0;list-style:none;max-height:420px;overflow:auto}
+.log li{font-size:13px;border-left:3px solid var(--co);padding:4px 10px}.log li small{color:var(--mut);display:block;overflow-wrap:anywhere}
+.chips{display:flex;flex-wrap:wrap;gap:6px}.chips button[aria-pressed=true]{background:var(--co);color:#fff;border-color:var(--co)}
+.ctx{display:grid;gap:10px;background:var(--zone);border-radius:12px;padding:12px}
+.clist{display:flex;flex-wrap:wrap;gap:6px}.clist button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+</style>
+<section id="caso" hidden>
+  <div class="card">
+    <h2>Caso <small id="caseState"></small></h2>
+    <div class="clist" id="clist"></div>
+    <div class="bar"><button type="button" id="cnew">Nuevo caso</button></div>
+    <form class="fg" id="cform" onsubmit="return false"></form>
+  </div>
+  <div class="card">
+    <h2>Protocolo de fijación <small>secuencia fotográfica</small></h2>
+    <p class="note">Para cada evidencia: plano general, plano medio, primer plano y detalle con testigo métrico. Elige el plano antes de cada captura en la pestaña Registro.</p>
+    <ul class="prot" id="prot"></ul>
+    <div class="scroll"><table class="mx" id="matrix"></table></div>
+  </div>
+  <div class="card">
+    <h2>Bitácora inalterable <small id="logState"></small></h2>
+    <p class="note">Cada acción queda registrada y encadenada con la huella SHA-256 de la anterior. Si alguien edita o borra un registro, la cadena se rompe y la verificación lo detecta.</p>
+    <div class="bar"><button type="button" id="lver">Verificar bitácora</button></div>
+    <p class="ver" id="lres"></p>
+    <ul class="log" id="log"></ul>
+  </div>
+  <div class="card">
+    <h2>Informe</h2>
+    <p class="note">Genera un informe con los datos del caso, el protocolo, cada captura con su huella y su verificación, las mediciones y la bitácora completa. En el teléfono se abre el diálogo para guardar como PDF o imprimir.</p>
+    <div class="bar"><button type="button" id="rep" class="ok" style="background:var(--co);color:#fff;border:0">Generar informe PDF</button></div>
+    <p class="note" id="repmsg"></p>
+  </div>
+</section>
+
 <section id="reg" hidden>
   <div id="caps"></div>
+  <div class="ctx"><p class="note" id="regCase"></p>
+    <div class="chips" id="planos" role="radiogroup" aria-label="Plano fotográfico"></div>
+    <label class="evn">N° de evidencia (opcional)<input id="evNum" type="text" inputmode="numeric" maxlength="12" placeholder="ej. 3"></label></div>
   <div class="bar">
     <button id="rphoto" type="button" class="ok" style="background:var(--co);color:#fff;border:0">Tomar foto</button>
     <button id="rvideo" type="button" class="ok" style="background:var(--co);color:#fff;border:0">Grabar video</button>
@@ -469,10 +523,10 @@ $('json').addEventListener('click',()=>copy(JSON.stringify(S,null,1),'Proyecto c
 $('clear').addEventListener('click',()=>ask('¿Borrar todo?','<p>Se eliminarán todas las evidencias y mediciones de esta escena.</p>',()=>{S.ev=[];S.ms=[];undo=[];draw();say('Escena limpia.')},'Borrar'));
 
 // ================= FOTOS Y VIDEO =================
-const VIEWS={v3d:'main',vfoto:'photo',vreg:'reg'};
+const VIEWS={vcaso:'caso',v3d:'main',vfoto:'photo',vreg:'reg'};
 for(const k in VIEWS)$(k).addEventListener('click',()=>showView(k));
 function showView(k){for(const j in VIEWS){const el=j==='v3d'?document.querySelector('main'):$(VIEWS[j]);el.hidden=j!==k;$(j).setAttribute('aria-pressed',j===k)}
-  document.body.classList.toggle('foto',k!=='v3d');if(k==='vfoto')presize();if(k==='vreg')renderReg()}
+  document.body.classList.toggle('foto',k!=='v3d');if(k==='vfoto')presize();if(k==='vreg')renderReg();if(k==='vcaso')renderCase()}
 const NATIVE=!!window.A3;
 const pc=$('pc'),px=pc.getContext('2d'),pw=$('pwrap'),vid=$('vid');
 const PM=[['ref','Referencia','Toca los dos extremos de algo de medida conocida (testigo métrico, huincha, baldosa).'],['rect','Rectificar plano','Toca las 4 esquinas de un rectángulo conocido en el piso o muro, siguiendo el contorno.'],['med','Medir','Toca dos puntos para medir. Es válido solo sobre el mismo plano de la referencia.']];
@@ -528,11 +582,11 @@ function ppanel(){
 $('plist').addEventListener('click',e=>{const b=e.target.closest('[data-pd]');if(b){cur.ms.splice(+b.dataset.pd,1);pdraw();ppanel()}});
 $('thumbs').addEventListener('click',e=>{const b=e.target.closest('[data-ph]');if(b)select(P.find(p=>p.id===+b.dataset.ph))});
 function tapP(e){if(!cur)return;pp.push(toImg(e));
-  if(pm==='ref'&&pp.length===2){const[a,b]=pp;ask('Medida de referencia',`<label>Largo real entre los dos puntos (metros)<input id="pr" type="number" step="0.001" min="0.001" inputmode="decimal" placeholder="ej. 0.30"></label>`,()=>{const l=parseFloat($('pr').value);if(!(l>0))return false;cur.ref={a,b,len:l};setPm('med');ppanel()});pp=[]}
+  if(pm==='ref'&&pp.length===2){const[a,b]=pp;ask('Medida de referencia',`<label>Largo real entre los dos puntos (metros)<input id="pr" type="number" step="0.001" min="0.001" inputmode="decimal" placeholder="ej. 0.30"></label>`,()=>{const l=parseFloat($('pr').value);if(!(l>0))return false;cur.ref={a,b,len:l};logEv('Referencia de escala',cur.name+': '+mfmt(l));setPm('med');ppanel()});pp=[]}
   else if(pm==='rect'&&pp.length===4){const pts=pp.slice();ask('Rectángulo conocido',`<label>Ancho: lado entre punto 1 y 2 (metros)<input id="rw" type="number" step="0.001" min="0.001" inputmode="decimal" value="0.216"></label><label>Alto: lado entre punto 2 y 3 (metros)<input id="rh" type="number" step="0.001" min="0.001" inputmode="decimal" value="0.279"></label><p class="note">Valores por defecto: hoja carta.</p>`,()=>{
       const W=parseFloat($('rw').value),H=parseFloat($('rh').value);if(!(W>0&&H>0))return false;const M=homog(pts,[[0,0],[W,0],[W,H],[0,H]]);if(!M){psay('Los puntos no forman un rectángulo válido.');return}
-      cur.rect={pts,W,H,M};setPm('med');ppanel();psay('Plano rectificado.')});pp=[]}
-  else if(pm==='med'&&pp.length===2){cur.ms.push({a:pp[0],b:pp[1]});pp=[];ppanel()}
+      cur.rect={pts,W,H,M};logEv('Rectificación de plano',cur.name+': rectángulo '+W+' × '+H+' m');setPm('med');ppanel();psay('Plano rectificado.')});pp=[]}
+  else if(pm==='med'&&pp.length===2){cur.ms.push({a:pp[0],b:pp[1]});logEv('Medición en imagen',cur.name+': '+mfmt(meas(pp[0],pp[1]))+(cur.rect?' (plano rectificado)':cur.ref?' (referencia simple)':''));pp=[];ppanel()}
   pdraw()}
 pc.addEventListener('pointerdown',e=>{pc.setPointerCapture(e.pointerId);ptrs.set(e.pointerId,[e.clientX,e.clientY]);
   if(ptrs.size===1)pd={x:e.clientX,y:e.clientY,vx:vw.x,vy:vw.y,mv:false};
@@ -556,10 +610,10 @@ let IMP=[];try{IMP=JSON.parse(localStorage.getItem('a3des:imp')||'[]')}catch(e){
 const urls={};
 function rsay(t){$('rmsg').textContent=t;if(NATIVE)A3.toast(t)}
 async function hashImport(f){let h='';try{const b=await f.arrayBuffer();const d=await crypto.subtle.digest('SHA-256',b);h=[...new Uint8Array(d)].map(x=>x.toString(16).padStart(2,'0')).join('')}catch(e){}
-  const now=new Date();const m={id:'imp_'+now.getTime()+'_'+Math.random().toString(36).slice(2,6),name:f.name,kind:f.type.startsWith('video')?'video':'photo',origen:'importado',sha256:h,size:f.size,time:localISO(now),fileTime:f.lastModified?localISO(new Date(f.lastModified)):''};
+  const now=new Date();const m={id:'imp_'+now.getTime()+'_'+Math.random().toString(36).slice(2,6),name:f.name,kind:f.type.startsWith('video')?'video':'photo',origen:'importado',sha256:h,size:f.size,time:localISO(now),fileTime:f.lastModified?localISO(new Date(f.lastModified)):'',...capCtx()};logEv('Archivo importado',m.name+' · SHA-256 '+h);
   urls[m.id]=URL.createObjectURL(f);IMP.unshift(m);try{localStorage.setItem('a3des:imp',JSON.stringify(IMP))}catch(e){}return m}
 function localISO(d){const z=-d.getTimezoneOffset(),p=n=>String(Math.abs(n)).padStart(2,'0');return d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate())+'T'+p(d.getHours())+':'+p(d.getMinutes())+':'+p(d.getSeconds())+(z>=0?'+':'-')+p(Math.floor(Math.abs(z)/60))+':'+p(Math.abs(z)%60)}
-function allReg(){let nat=[];if(NATIVE){try{nat=JSON.parse(A3.list())}catch(e){}}return[...nat,...IMP].sort((a,b)=>(b.time||'').localeCompare(a.time||''))}
+function allReg(all){let nat=[];if(NATIVE){try{nat=JSON.parse(A3.list())}catch(e){}}return[...nat,...IMP].filter(r=>all||!CUR||r.caseId===CUR.id).sort((a,b)=>(b.time||'').localeCompare(a.time||''))}
 const fdate=t=>{if(!t)return'';const d=new Date(t);return isNaN(d)?t:d.toLocaleString('es-CL',{dateStyle:'medium',timeStyle:'medium'})};
 function renderCaps(){let h;
   if(!NATIVE)h='<b>Modo navegador</b>Estás usando a3Des fuera de la app Android: la cámara forense con huella en el momento de captura y la realidad aumentada solo funcionan en la app.';
@@ -575,11 +629,13 @@ function renderReg(){renderCaps();const R=allReg();$('rcount').textContent=R.len
     <p>${esc(fdate(r.time))}${r.origen!=='a3Des'&&r.fileTime?' · archivo del '+esc(fdate(r.fileTime)):''}</p>
     <p>${r.lat!=null?`<a href="https://maps.google.com/?q=${+r.lat},${+r.lon}">${gps}</a>`:gps}${r.device?' · '+esc(r.device):''}</p>
     <code>SHA-256 ${esc(r.sha256||'no disponible')}</code>
+    ${r.plano||r.evidencia?`<p><b>${esc(r.plano||'')}</b>${r.evidencia?' · Evidencia N° '+esc(r.evidencia):''}</p>`:''}
     <p class="ver" id="v_${esc(r.id)}"></p>
     <div class="row">${r.origen==='a3Des'?`<button type="button" data-rv="${esc(r.id)}">Verificar</button><button type="button" data-rs="${esc(r.id)}">Compartir</button>`:''}${u?`<button type="button" data-rm="${esc(r.id)}">${r.kind==='video'?'Ver y medir':'Medir'}</button>`:''}</div></div></article>`}).join(''):'<p class="empty">Aún no hay capturas. Toma una foto o graba un video.</p>'}
 $('rlist').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const R=allReg();
   const r=R.find(x=>x.id===(b.dataset.rv||b.dataset.rs||b.dataset.rm));if(!r)return;
-  if(b.dataset.rv){const h=A3.verify(r.name),v=$('v_'+r.id);if(h&&h===r.sha256){v.className='ver ok';v.textContent='Íntegro: la huella coincide con la de la captura.'}else{v.className='ver bad';v.textContent=h?'ALERTA: la huella no coincide. El archivo fue modificado.':'No se encontró el archivo.'}}
+  if(b.dataset.rv){const h=A3.verify(r.name),v=$('v_'+r.id);const okv=h&&h===r.sha256;if(okv){v.className='ver ok';v.textContent='Íntegro: la huella coincide con la de la captura.'}else{v.className='ver bad';v.textContent=h?'ALERTA: la huella no coincide. El archivo fue modificado.':'No se encontró el archivo.'}
+    logEv('Verificación de integridad',r.name+': '+(okv?'íntegro':h?'HUELLA NO COINCIDE':'archivo no encontrado'))}
   if(b.dataset.rs)A3.share(r.name);
   if(b.dataset.rm)openForMeasure(r)});
 function openForMeasure(r){const u=r.url||urls[r.id];if(!u)return;showView('vfoto');
@@ -587,18 +643,106 @@ function openForMeasure(r){const u=r.url||urls[r.id];if(!u)return;showView('vfot
   const ex=P.find(p=>p.meta&&p.meta.id===r.id);if(ex)return select(ex);
   const img=new Image();img.onload=()=>addPhoto(img,r.name,u,r);img.src=u}
 window.a3OnCapture=(r,err)=>{if(!r){const t=err||'Captura cancelada.';psay(t);rsay(t);return}
+  logEv(r.kind==='video'?'Captura de video':'Captura fotográfica',r.name+(r.plano?' · '+r.plano:'')+(r.evidencia?' · Ev. '+r.evidencia:'')+' · SHA-256 '+r.sha256,r.caseId);
   rsay('Captura guardada · huella '+r.sha256.slice(0,12)+'…');if(!$('reg').hidden)renderReg();else openForMeasure(r)};
-function nativeCap(kind){return e=>{if(NATIVE){e.preventDefault();A3.capture(kind)}}}
+function nativeCap(kind){return e=>{if(NATIVE){e.preventDefault();doCap(kind)}}}
 document.querySelector('label[for=pcam]').addEventListener('click',nativeCap('photo'));
 document.querySelector('label[for=vcam]').addEventListener('click',nativeCap('video'));
-$('rphoto').addEventListener('click',()=>NATIVE?A3.capture('photo'):$('pcam').click());
-$('rvideo').addEventListener('click',()=>NATIVE?A3.capture('video'):$('vcam').click());
+$('rphoto').addEventListener('click',()=>NATIVE?doCap('photo'):$('pcam').click());
+$('rvideo').addEventListener('click',()=>NATIVE?doCap('video'):$('vcam').click());
 $('rcsv').addEventListener('click',()=>{const R=allReg();
   const rows=[['Archivo','Tipo','Origen','Fecha y hora','Latitud','Longitud','Precisión (m)','Dispositivo','SHA-256'],...R.map(r=>[r.name,r.kind==='video'?'Video':'Foto',r.origen==='a3Des'?'Capturada en a3Des':'Importada',r.time,r.lat??'',r.lon??'',r.acc!=null?Math.round(r.acc):'',r.device||'',r.sha256])];
   const csv='\ufeff'+rows.map(x=>x.map(v=>'"'+String(v).replace(/"/g,'""')+'"').join(';')).join('\r\n');
   if(NATIVE){const d=new Date(),p=n=>String(n).padStart(2,'0');const name=`registro_a3des_${d.getFullYear()}${p(d.getMonth()+1)}${p(d.getDate())}_${p(d.getHours())}${p(d.getMinutes())}.csv`;
-    const b64=btoa(unescape(encodeURIComponent(csv)));const path=A3.saveFile(name,'text/csv',b64);rsay(path?'Guardado en '+path:'No se pudo guardar el archivo.')}
+    const b64=btoa(unescape(encodeURIComponent(csv)));const path=A3.saveFile(name,'text/csv',b64);if(path)logEv('Exportación de registro CSV',path);rsay(path?'Guardado en '+path:'No se pudo guardar el archivo.')}
   else copy(csv,'Registro copiado.')});
+// ================= CASOS · BITÁCORA · PROTOCOLO · INFORME =================
+const PLANOS=['General','Medio','Primer plano','Detalle con testigo métrico'];
+const CF=[['titulo','Identificación del caso','text','wide'],['ruc','RUC','text'],['parte','N° de parte o denuncia','text'],['delito','Delito o hecho','text'],['fechaHecho','Fecha y hora del hecho','datetime-local'],['direccion','Dirección del sitio','text','wide'],['comuna','Comuna','text'],['tipoSitio','Tipo de sitio','select',null,['Cerrado','Abierto','Mixto','Vehículo']],['llegada','Llegada al sitio','datetime-local'],['clima','Clima e iluminación','text'],['perito','Perito o investigador a cargo','text'],['unidad','Unidad','text'],['notas','Observaciones','textarea','wide']];
+let CASES=[],CUR=null,PLANO=PLANOS[0];
+function loadCases(){try{CASES=JSON.parse(NATIVE?A3.casesGet():(localStorage.getItem('a3des:cases')||'[]'))}catch(e){CASES=[]}
+  let id='';try{id=localStorage.getItem('a3des:case')||''}catch(e){}CUR=CASES.find(c=>c.id===id)||CASES[0]||null}
+function saveCases(){const j=JSON.stringify(CASES);if(NATIVE)A3.casesPut(j);else try{localStorage.setItem('a3des:cases',j)}catch(e){}}
+function setCase(c){CUR=c;try{localStorage.setItem('a3des:case',c?c.id:'')}catch(e){}renderCase();updSub()}
+function caseName(c){return c?(c.titulo||c.ruc||c.parte||'Caso sin nombre'):'Sin caso'}
+function updSub(){$('sub').textContent=CUR?'Caso: '+caseName(CUR):'Sin caso activo · crea uno en la pestaña Caso';$('regCase').textContent=CUR?'Las capturas quedan asociadas a: '+caseName(CUR):'No hay caso activo: las capturas quedarán sin caso.'}
+function capCtx(){return{caseId:CUR?CUR.id:'',plano:PLANO,evidencia:($('evNum').value||'').trim()}}
+function doCap(kind){A3.capture(kind,JSON.stringify(capCtx()))}
+async function sha(t){const d=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(t));return[...new Uint8Array(d)].map(x=>x.toString(16).padStart(2,'0')).join('')}
+function readLog(id){try{return JSON.parse(NATIVE?A3.logRead(id):(localStorage.getItem('a3des:log:'+id)||'[]'))}catch(e){return[]}}
+let logQ=Promise.resolve();
+function logEv(action,detail,caseId){const id=caseId||(CUR&&CUR.id);if(!id)return;
+  logQ=logQ.then(async()=>{const L=readLog(id),prev=L.length?L[L.length-1].hash:'0'.repeat(64);
+    const e={i:L.length,ts:localISO(new Date()),caseId:id,action,detail:String(detail||''),prev};
+    e.hash=await sha(JSON.stringify([e.i,e.ts,e.caseId,e.action,e.detail,e.prev]));
+    if(NATIVE)A3.logAppend(id,JSON.stringify(e));else{L.push(e);try{localStorage.setItem('a3des:log:'+id,JSON.stringify(L))}catch(x){}}
+    if(!$('caso').hidden)renderLog()}).catch(()=>{})}
+async function verifyLog(id){const L=readLog(id);let prev='0'.repeat(64);
+  for(let k=0;k<L.length;k++){const e=L[k];if(e.corrupt||e.i!==k||e.prev!==prev)return{ok:false,at:k+1,n:L.length};
+    if(await sha(JSON.stringify([e.i,e.ts,e.caseId,e.action,e.detail,e.prev]))!==e.hash)return{ok:false,at:k+1,n:L.length};prev=e.hash}
+  return{ok:true,n:L.length,last:prev}}
+function renderCase(){
+  $('clist').innerHTML=CASES.map(c=>`<button type="button" data-cid="${esc(c.id)}" aria-pressed="${CUR&&c.id===CUR.id}">${esc(caseName(c))}</button>`).join('')||'<p class="empty">Aún no hay casos. Crea el primero.</p>';
+  $('caseState').textContent=CUR?'creado '+fdate(CUR.creado):'';
+  $('cform').innerHTML=CUR?CF.map(([k,l,t,w,opts])=>`<label class="${w||''}">${l}${t==='textarea'?`<textarea id="cf_${k}" rows="3">${esc(CUR[k]||'')}</textarea>`:t==='select'?`<select id="cf_${k}"><option value=""></option>${opts.map(o=>`<option${CUR[k]===o?' selected':''}>${o}</option>`).join('')}</select>`:`<input id="cf_${k}" type="${t}" value="${esc(CUR[k]||'')}">`}</label>`).join(''):'';
+  renderProt();renderLog();updSub()}
+$('clist').addEventListener('click',e=>{const b=e.target.closest('[data-cid]');if(b)setCase(CASES.find(c=>c.id===b.dataset.cid))});
+$('cnew').addEventListener('click',()=>{const c={id:'c'+Date.now().toString(36),creado:localISO(new Date())};CASES.unshift(c);saveCases();setCase(c);
+  logEv('Caso creado','Apertura del registro digital en a3Des 0.3',c.id);$('cf_titulo')?.focus()});
+$('cform').addEventListener('change',e=>{const k=e.target.id.replace('cf_','');if(!CUR)return;const old=CUR[k]||'',v=e.target.value;if(old===v)return;
+  CUR[k]=v;saveCases();const l=(CF.find(x=>x[0]===k)||[])[1]||k;logEv('Datos del caso',l+': '+(old?'«'+old+'» → ':'')+'«'+v+'»');updSub();
+  $('clist').querySelector(`[data-cid="${CUR.id}"]`)&&($('clist').querySelector(`[data-cid="${CUR.id}"]`).textContent=caseName(CUR))});
+function renderProt(){const R=allReg().filter(r=>r.kind==='photo');
+  $('prot').innerHTML=PLANOS.map(p=>{const n=R.filter(r=>r.plano===p).length;return`<li><i class="${n?'ok':'no'}">${n?'✓':'·'}</i><span>${p}</span><small>${n} foto${n===1?'':'s'}</small></li>`}).join('');
+  const evs=[...new Set(R.map(r=>r.evidencia).filter(Boolean))].sort((a,b)=>(+a||0)-(+b||0)||String(a).localeCompare(b));
+  $('matrix').innerHTML=evs.length?`<tr><th>Evidencia</th>${PLANOS.slice(1).map(p=>`<th>${p.replace('Detalle con testigo métrico','Testigo')}</th>`).join('')}</tr>`+evs.map(ev=>`<tr><td>N° ${esc(ev)}</td>${PLANOS.slice(1).map(p=>R.some(r=>r.evidencia===ev&&r.plano===p)?'<td class="ok">✓</td>':'<td class="no">falta</td>').join('')}</tr>`).join(''):'<tr><td class="note">Cuando asignes números de evidencia a tus fotos, aquí verás qué planos faltan para cada una.</td></tr>'}
+function renderLog(){if(!CUR){$('log').innerHTML='';$('logState').textContent='';return}const L=readLog(CUR.id);$('logState').textContent=L.length+' registros';
+  $('log').innerHTML=L.slice().reverse().slice(0,60).map(e=>`<li><b>${esc(e.action||'Registro dañado')}</b> · ${esc(fdate(e.ts))}<br>${esc(e.detail||e.corrupt||'')}<small>#${e.i} · ${esc((e.hash||'').slice(0,24))}…</small></li>`).join('')||'<p class="empty">Sin registros.</p>'}
+$('lver').addEventListener('click',async()=>{if(!CUR)return;const r=await verifyLog(CUR.id),el=$('lres');
+  el.className='ver '+(r.ok?'ok':'bad');el.textContent=r.ok?`Bitácora íntegra: ${r.n} registros encadenados correctamente.`:`ALERTA: la cadena se rompe en el registro ${r.at} de ${r.n}. La bitácora fue alterada.`;
+  logEv('Verificación de bitácora',r.ok?'íntegra ('+r.n+' registros)':'ROTA en registro '+r.at)});
+$('planos').innerHTML=PLANOS.map(p=>`<button type="button" role="radio" data-pl="${p}" aria-pressed="${p===PLANO}">${p}</button>`).join('');
+$('planos').addEventListener('click',e=>{const b=e.target.closest('[data-pl]');if(!b)return;PLANO=b.dataset.pl;for(const x of $('planos').children)x.setAttribute('aria-pressed',x===b)});
+// ---- informe ----
+$('rep').addEventListener('click',async()=>{if(!CUR){$('repmsg').textContent='Primero crea o elige un caso.';return}
+  $('repmsg').textContent='Verificando archivos y bitácora…';
+  const R=allReg().slice().reverse(),now=new Date(),keepCur=cur;let okN=0;
+  const rows=R.map((r,i)=>{let st='Importado: huella calculada al importar';if(r.origen==='a3Des'&&NATIVE){const h=A3.verify(r.name);const ok=h&&h===r.sha256;if(ok)okN++;st=ok?'Íntegro':h?'HUELLA NO COINCIDE':'Archivo no encontrado'}
+    return{r,i:i+1,st}});
+  const lv=await verifyLog(CUR.id),L=readLog(CUR.id);
+  const P2=P.filter(p=>p.ms.length&&(!p.meta||p.meta.caseId===CUR.id));
+  const nat=rows.filter(x=>x.r.origen==='a3Des').length;
+  const fld=CF.filter(([k])=>k!=='notas'&&CUR[k]).map(([k,l])=>`<tr><th>${l}</th><td>${esc(k==='fechaHecho'||k==='llegada'?fdate(CUR[k]):CUR[k])}</td></tr>`).join('');
+  const html=`<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><title>Informe a3Des</title><style>
+  @page{size:letter;margin:16mm 14mm}body{font:10.5pt/1.45 Inter,Arial,sans-serif;color:#111}h1{font:800 20pt Manrope,Arial;margin:0}h1 span{font-weight:200}
+  h2{font:700 12.5pt Arial;margin:18px 0 6px;border-bottom:2px solid #111;padding-bottom:3px}table{width:100%;border-collapse:collapse;margin:4px 0}
+  th,td{border:1px solid #bbb;padding:4px 6px;text-align:left;vertical-align:top}th{background:#f1ede4;width:32%}.t th{width:auto}
+  code{font:8pt monospace;word-break:break-all}.ok{color:#0b6b3a;font-weight:700}.bad{color:#b0141a;font-weight:700}img.th{width:70px;height:52px;object-fit:cover}
+  .hd{display:flex;align-items:center;gap:12px;border-bottom:3px solid #111;padding-bottom:8px}.hd img{width:46px;height:46px;border-radius:9px}.mut{color:#555;font-size:9pt}
+  tr{page-break-inside:avoid}</style></head><body>
+  <div class="hd"><img src="logo.svg" alt=""><div><h1><span>a</span>3D<span>es</span></h1><div>Informe de fijación digital del sitio del suceso</div></div></div>
+  <p class="mut">Generado el ${esc(fdate(localISO(now)))} · a3Des v0.3 · Algoritmo de huella: SHA-256</p>
+  <h2>1. Antecedentes del caso</h2><table>${fld||'<tr><td>Sin datos registrados.</td></tr>'}</table>${CUR.notas?`<p><b>Observaciones:</b> ${esc(CUR.notas)}</p>`:''}
+  <h2>2. Resumen de integridad</h2><table>
+  <tr><th>Archivos capturados con a3Des</th><td>${nat} · íntegros: <span class="${okN===nat?'ok':'bad'}">${okN} de ${nat}</span></td></tr>
+  <tr><th>Archivos importados</th><td>${rows.length-nat} (su huella se calculó al importarlos, no en el momento de la toma)</td></tr>
+  <tr><th>Bitácora</th><td class="${lv.ok?'ok':'bad'}">${lv.ok?'Íntegra: '+lv.n+' registros encadenados':'ROTA en el registro '+lv.at+' de '+lv.n}</td></tr>
+  ${lv.ok&&lv.last?`<tr><th>Huella final de la bitácora</th><td><code>${lv.last}</code></td></tr>`:''}</table>
+  <h2>3. Protocolo de fijación fotográfica</h2><table class="t"><tr>${PLANOS.map(p=>`<th>${p}</th>`).join('')}</tr><tr>${PLANOS.map(p=>`<td>${rows.filter(x=>x.r.kind==='photo'&&x.r.plano===p).length} fotos</td>`).join('')}</tr></table>
+  <h2>4. Registro de capturas</h2><table class="t"><tr><th>N°</th><th>Vista</th><th>Archivo y contexto</th><th>Fecha, hora y GPS</th><th>Huella SHA-256 y estado</th></tr>
+  ${rows.map(({r,i,st})=>`<tr><td>${i}</td><td>${r.kind==='photo'&&r.url?`<img class="th" src="${esc(r.url)}">`:'Video'}</td><td>${esc(r.name)}<br>${esc(r.plano||'')}${r.evidencia?' · Ev. N° '+esc(r.evidencia):''}<br><span class="mut">${r.origen==='a3Des'?'Capturado en a3Des':'Importado'}${r.device?' · '+esc(r.device):''}</span></td><td>${esc(fdate(r.time))}<br>${r.lat!=null?(+r.lat).toFixed(6)+', '+(+r.lon).toFixed(6)+(r.acc!=null?' (±'+Math.round(r.acc)+' m)':''):'Sin GPS'}</td><td><code>${esc(r.sha256||'')}</code><br><span class="${st==='Íntegro'?'ok':st.startsWith('Imp')?'':'bad'}">${esc(st)}</span></td></tr>`).join('')||'<tr><td colspan="5">Sin capturas.</td></tr>'}</table>
+  <h2>5. Mediciones sobre imágenes</h2>${P2.length?P2.map(p=>`<p><b>${esc(p.name)}</b> · ${p.rect?'plano rectificado con rectángulo de '+p.rect.W+' × '+p.rect.H+' m':p.ref?'referencia simple de '+mfmt(p.ref.len):'sin escala'}</p><table class="t"><tr><th>N°</th><th>Medida</th></tr>${p.ms.map((m,k)=>`<tr><td>${k+1}</td><td>${mfmt((cur=p,meas(m.a,m.b)))}</td></tr>`).join('')}</table>`).join(''):'<p>Sin mediciones en esta sesión.</p>'}
+  <p class="mut">Las mediciones sobre una fotografía son válidas solo en el plano de la referencia o del rectángulo usado para rectificar.</p>
+  <h2>6. Bitácora completa</h2><table class="t"><tr><th>#</th><th>Fecha y hora</th><th>Acción</th><th>Detalle</th><th>Huella</th></tr>
+  ${L.map(e=>`<tr><td>${e.i}</td><td>${esc(fdate(e.ts))}</td><td>${esc(e.action||'')}</td><td>${esc(e.detail||e.corrupt||'')}</td><td><code>${esc((e.hash||'').slice(0,16))}…</code></td></tr>`).join('')}</table>
+  <p class="mut" style="margin-top:24px">Este informe fue generado automáticamente. La huella SHA-256 permite comprobar que un archivo es idéntico al registrado: cualquier modificación, por mínima que sea, produce una huella distinta.</p>
+  <p style="margin-top:40px">______________________________<br>${esc(CUR.perito||'Perito o investigador a cargo')}${CUR.unidad?'<br>'+esc(CUR.unidad):''}</p></body></html>`;
+  cur=keepCur;
+  logEv('Informe generado',`${rows.length} archivos, ${okN}/${nat} íntegros, bitácora ${lv.ok?'íntegra':'ROTA'}`);
+  if(NATIVE){A3.print(html,'Informe a3Des '+caseName(CUR));$('repmsg').textContent='Elige "Guardar como PDF" en el diálogo de impresión.'}
+  else $('repmsg').textContent='El informe PDF se genera en la app Android.'});
+loadCases();
+if(!CUR)showView('vcaso');else updSub();
 renderCaps();
 
 window.claude?.hot?.snapshot?.(()=>S.sceneId==='demo'?S:{});
