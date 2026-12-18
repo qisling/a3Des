@@ -45,6 +45,16 @@ Sitio del suceso en 3D y realidad virtual, con cámara forense y cadena de custo
 - Vista previa 3D mejorada: color promediado entre varias fotos (pesan más las frontales, cercanas y nítidas) y tamaño de cada punto según la distancia.
 - Detalle: [docs/calidad-escaneo.md](docs/calidad-escaneo.md).
 
+## v0.8 · Visor forense 3D
+- **Capturar vista**: guarda lo que muestra el visor (con una franja con versión, fecha, caso, modelo, vista y escala) como evidencia sellada: archivo PNG original, huella SHA-256, ficha cifrada y firma ECDSA, igual que una foto. Aparece en Registro, en la bitácora y en el informe.
+- **Trayectoria con incertidumbre**: cada trayectoria pide su error angular (±°, por defecto 5°) y lo dibuja como un cono desde el impacto hacia el origen, con el radio de incertidumbre en el punto de origen.
+- **Vistas de testigo guardadas** (T1, T2…), con altura de ojos y descripción propias; se pueden volver a ver y capturar.
+- **Anotaciones** de texto ancladas a puntos de la escena.
+- Distancias con componente horizontal y desnivel.
+- Informe: nueva sección **5. Reconstrucción 3D** con las vistas capturadas y las tablas de evidencias, distancias, trayectorias (con incertidumbre), testigos y anotaciones.
+- VR con casco (WebXR): el modelo se muestra a escala real calibrada y la velocidad de caminata queda en metros reales.
+- Detalle: [docs/visor-forense.md](docs/visor-forense.md).
+
 ## Próximas versiones
 - Reconstrucción directamente en el teléfono (Brush corre en Android).
 - Línea de tiempo del caso y exportación a CartiYA!.

@@ -403,7 +403,7 @@ class MainActivity : FragmentActivity() {
         @JavascriptInterface fun exportFile(name: String): String {
             val f = safe(name) ?: return ""
             return try {
-                val mime = when { f.name.endsWith(".zip") -> "application/zip"; f.name.endsWith(".mp4") -> "video/mp4"; else -> "image/jpeg" }
+                val mime = when { f.name.endsWith(".zip") -> "application/zip"; f.name.endsWith(".mp4") -> "video/mp4"; f.name.endsWith(".png") -> "image/png"; else -> "image/jpeg" }
                 if (Build.VERSION.SDK_INT >= 29) {
                     val cv = ContentValues().apply {
                         put(MediaStore.Downloads.DISPLAY_NAME, f.name); put(MediaStore.Downloads.MIME_TYPE, mime)
@@ -511,7 +511,7 @@ class MainActivity : FragmentActivity() {
             runOnUiThread {
                 val uri = FileProvider.getUriForFile(this@MainActivity, "$packageName.fileprovider", f)
                 val i = Intent(Intent.ACTION_SEND).apply {
-                    type = when { f.name.endsWith(".mp4") -> "video/mp4"; f.name.endsWith(".zip") -> "application/zip"; else -> "image/jpeg" }
+                    type = when { f.name.endsWith(".mp4") -> "video/mp4"; f.name.endsWith(".zip") -> "application/zip"; f.name.endsWith(".png") -> "image/png"; else -> "image/jpeg" }
                     putExtra(Intent.EXTRA_STREAM, uri)
                     addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                 }
@@ -532,6 +532,27 @@ class MainActivity : FragmentActivity() {
             runOnUiThread {
                 (getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager).setPrimaryClip(ClipData.newPlainText("a3Des", text))
             }
+        }
+
+        /**
+         * Guarda una imagen generada en la app (captura del visor 3D) como evidencia sellada:
+         * archivo original en capturas, huella SHA-256, ficha cifrada y firma ECDSA, igual que una foto.
+         * Devuelve el nombre del archivo o "" si falla. El resultado llega también por a3OnCapture.
+         */
+        @JavascriptInterface fun saveCapture(kind: String, base64: String, extra: String): String {
+            return try {
+                val bytes = Base64.decode(base64, Base64.DEFAULT)
+                val png = bytes.size > 8 && bytes[0] == 0x89.toByte() && bytes[1] == 'P'.code.toByte()
+                val jpg = bytes.size > 3 && bytes[0] == 0xFF.toByte() && bytes[1] == 0xD8.toByte()
+                if (!png && !jpg) return ""
+                val k = if (kind.matches(Regex("[a-z]{2,12}"))) kind else "visor"
+                val stamp = SimpleDateFormat("yyyyMMdd_HHmmss_SSS", Locale.US).format(Date())
+                val f = File(capDir, "a3des_${k}_${stamp}" + if (png) ".png" else ".jpg")
+                java.io.FileOutputStream(f).use { it.write(bytes); it.fd.sync() }
+                val ex = try { JSONObject(extra) } catch (_: Exception) { JSONObject() }
+                runOnUiThread { finalizeCapture(f, k, ex) }
+                f.name
+            } catch (e: Exception) { "" }
         }
 
         @JavascriptInterface fun saveFile(name: String, mime: String, base64: String): String =
