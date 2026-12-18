@@ -97,7 +97,7 @@ class ArScanActivity : ComponentActivity(), GLSurfaceView.Renderer {
             text = "Mueve el teléfono lentamente para iniciar el seguimiento."
         }
         counter = TextView(this).apply {
-            setTextColor(Color.rgb(244, 238, 226)); textSize = 34f; isFakeBoldText = true; setPadding(32, 8, 32, 8)
+            setTextColor(Color.rgb(244, 238, 226)); textSize = 34f; paint.isFakeBoldText = true; setPadding(32, 8, 32, 8)
             setShadowLayer(8f, 0f, 2f, Color.BLACK); text = "0"
         }
         val bar = LinearLayout(this).apply {
