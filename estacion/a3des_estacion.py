@@ -36,7 +36,7 @@ from pathlib import Path
 
 import numpy as np
 
-VERSION = "0.10"
+VERSION = "0.11"
 
 
 def sha256(path: Path) -> str:

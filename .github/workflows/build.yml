@@ -21,7 +21,7 @@ jobs:
       - name: Renombrar y empaquetar estación
         run: |
           cp app/build/outputs/apk/debug/app-debug.apk a3Des.apk
-          cd estacion && zip -r ../a3Des-estacion.zip . && cd ..
+          cd estacion && zip -r ../a3Des-estacion.zip . && zip -j ../a3Des-estacion.zip ../docs/manual-usuario.md ../docs/protocolo-operativo.md && cd ..
       - uses: actions/upload-artifact@v4
         with:
           name: a3Des-apk

@@ -1,0 +1,45 @@
+# Cambios de a3Des
+
+Formato: versión · fecha · cambios. Ninguna versión cambia el formato de los datos sin migración: lo capturado con versiones anteriores sigue funcionando y verificándose.
+
+## 0.11 · 18-12-2026
+- Documentación de usuario: [manual de usuario](docs/manual-usuario.md) y [protocolo operativo](docs/protocolo-operativo.md) para el sitio del suceso.
+- Corrección: la franja de datos de las vistas capturadas en el visor 3D decía "a3Des v0.8" fijo; ahora indica la versión real de la app. La prueba de interfaz comprueba que la versión de la interfaz y del APK coincidan.
+- README reorganizado con índice de documentación; este registro de cambios.
+
+## 0.10 · 18-12-2026 · Pruebas y robustez
+- Pruebas unitarias JVM de huellas, cadena de bitácora y cifrado (`Integrity.kt` compartido); el APK no se publica si fallan.
+- Prueba de la estación con escaneo sintético (16 comprobaciones) y de la interfaz en Chrome sin conexión (Playwright).
+- Fuentes empaquetadas (sin Google Fonts); avisos visibles ante errores; informe y exportación informan sus fallas.
+- Estación: paquete con archivos no declarados = no íntegro; mensajes claros ante ZIP dañado o sin manifiesto; comprobación de rutas corregida.
+
+## 0.9 · 18-12-2026 · Informe pericial
+- Informe PDF con portada, índice, metodología, matriz evidencia × plano, kárdex fotográfico por evidencia, mediciones AR, escaneos, reconstrucción 3D y anexos (huellas, firmas, bitácora, clave pública), paginación.
+- Exportación JSON `a3des-cartiya-v1` registrada en la bitácora con su huella.
+
+## 0.8 · 18-12-2026 · Visor forense 3D
+- Capturar vista del visor como evidencia sellada (PNG, huella, firma).
+- Trayectorias con cono de incertidumbre, vistas de testigo guardadas, anotaciones, distancias con componente horizontal y desnivel.
+- VR (WebXR) a escala real calibrada.
+
+## 0.7 · 18-12-2026 · Calidad del escaneo
+- Rechazo de fotogramas borrosos o mal expuestos y de movimientos rápidos; anillo de cobertura y guía; límites de fotos, tiempo, espacio y memoria; vista previa mejorada.
+
+## 0.6 · 18-12-2026 · Firma digital
+- ECDSA P-256 con clave del Android Keystore (StrongBox/TEE, con atestación cuando existe) para cada captura y cada registro de bitácora; verificación en la app; exportación de clave pública y firmas; verificador independiente en Python.
+
+## 0.5 · 18-12-2026 · Seguridad
+- Bloqueo con huella/PIN, cifrado en reposo AES-256-GCM (Keystore) con migración automática, opción para impedir capturas de pantalla, respaldos desactivados.
+- Corrección grave: three.js faltaba en el APK.
+
+## 0.4.1 · 18-12-2026
+- Vista previa 3D del escaneo en el teléfono, VR con joysticks, cuaderno Colab, visor web.
+
+## 0.4 · 18-12-2026
+- Medición AR en vivo, escaneo 3D guiado con poses ARCore, visor de Gaussian splats (Spark), estación COLMAP + Brush.
+
+## 0.3 · 17-12-2026
+- Identidad Umbral, casos, bitácora encadenada, protocolo de fijación e informe PDF.
+
+## 0.2 · 17-12-2026
+- Cámara forense con SHA-256, registro de custodia, medición en fotos y visor 3D con recorrido y VR de celular.

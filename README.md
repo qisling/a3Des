@@ -5,6 +5,15 @@ Sitio del suceso en 3D y realidad virtual, con cámara forense y cadena de custo
 **App Android (APK):** https://github.com/qisling/a3des/releases/download/ultima/a3Des.apk
 **Estación de reconstrucción (PC):** https://github.com/qisling/a3des/releases/download/ultima/a3Des-estacion.zip
 
+## Documentación
+- **[Manual de usuario](docs/manual-usuario.md)**: instalación, seguridad, caso, fotografía, medición, escaneo, visor, informe y estación.
+- **[Protocolo operativo](docs/protocolo-operativo.md)**: uso en el sitio del suceso, cierre, traspaso y cadena de custodia digital.
+- Técnica: [seguridad](docs/seguridad.md) · [firma digital](docs/firma-digital.md) · [calidad del escaneo](docs/calidad-escaneo.md) · [visor forense](docs/visor-forense.md) · [informe pericial](docs/informe-pericial.md) · [datos para CartiYA!](docs/datos-cartiya.md) · [pruebas](docs/pruebas.md) · [estación](estacion/LEEME.md)
+- [Registro de cambios](CHANGELOG.md)
+
+## Estado (v0.11)
+Todas las funciones pasan pruebas automáticas (unitarias, estación e interfaz sin conexión) en cada envío. **Pendiente la validación en terreno** con el Huawei P30 Pro: bloqueo biométrico, firma en el Keystore de Huawei, umbrales de calidad del escaneo y rendimiento del informe con muchas fotos. Hasta contrastar las mediciones AR y 3D con instrumentos calibrados, úselas como apoyo y no como medida única.
+
 ## Flujo completo
 1. **Sitio:** Registro › *Escanear sitio 3D*. La app captura fotos con la posición exacta de ARCore y sella el paquete con huellas SHA-256.
 2. **Estación:** `reconstruir.bat paquete.zip` verifica la integridad, triangula a escala real (COLMAP) y entrena el modelo fotorrealista (Brush, Gaussian splatting).
@@ -65,9 +74,15 @@ Sitio del suceso en 3D y realidad virtual, con cámara forense y cadena de custo
 - Fuentes empaquetadas (sin Google Fonts), avisos visibles ante errores inesperados, informe y exportación que informan sus fallas, y estación que detecta archivos agregados al paquete.
 - Detalle: [docs/pruebas.md](docs/pruebas.md).
 
+## v0.11 · Documentación y cierre
+- Manual de usuario y protocolo operativo en español; registro de cambios.
+- Corrección: la franja de las vistas capturadas en el visor mostraba "v0.8" fijo; ahora usa la versión real.
+
 ## Próximas versiones
+- Validación en terreno y calibración de umbrales con el P30 Pro.
+- Ligar el estado del visor 3D al caso y cifrarlo.
+- Verificación de firmas en el visor web y sello de tiempo de un tercero (RFC 3161).
 - Reconstrucción directamente en el teléfono (Brush corre en Android).
-- Línea de tiempo del caso y exportación a CartiYA!.
 
 ## Recorrer la escena
 - **Recorrer:** vista orbital (girar, acercar).

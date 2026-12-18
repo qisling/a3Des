@@ -32,7 +32,7 @@ header input{position:absolute;opacity:0;width:1px;height:1px}
 <header>
   <div>
     <h1 style="display:flex;align-items:center;gap:10px"><img src="logo.svg" alt="" width="40" height="40" style="border-radius:10px"><span class="wm">a<b>3D</b>es</span></h1>
-    <p id="sub">Sitio del suceso en 3D y VR · v0.8</p>
+    <p id="sub">Sitio del suceso en 3D y VR · v0.11</p>
   </div>
   <div class="acts">
     <div class="seg" role="tablist"><button id="vcaso" type="button" aria-pressed="false">Caso</button><button id="v3d" type="button" aria-pressed="true">Escena 3D</button><button id="vfoto" type="button" aria-pressed="false">Fotos</button><button id="vreg" type="button" aria-pressed="false">Registro</button></div>
@@ -617,7 +617,7 @@ async function shot(){if(renderer.xr.isPresenting||W.stereo)return;
   const src=renderer.domElement,w=src.width,h=src.height,fh=Math.max(54,Math.round(w*.05)),c=document.createElement('canvas');c.width=w;c.height=h+fh;
   const x=c.getContext('2d');x.drawImage(src,0,0);x.fillStyle='#16171b';x.fillRect(0,h,w,fh);x.fillStyle='#E8892E';x.fillRect(0,h,w,Math.max(2,fh*.05));
   const now=new Date(),tag=$('tag').textContent||'Modelo 3D',vista=witCur?'Testigo T'+witCur.n+' (ojos a '+(witCur.eye||S.eye).toFixed(2)+' m)':mode==='walk'?'Caminar':'Recorrer';
-  const l1='a3Des v0.8 · '+fdate(localISO(now))+(CUR?' · '+caseName(CUR):''),l2=tag+' · Vista: '+vista+' · Escala '+(S.scale===1?'1:1 (sin calibrar)':'× '+S.scale.toFixed(3));
+  const l1='a3Des v'+appVer()+' · '+fdate(localISO(now))+(CUR?' · '+caseName(CUR):''),l2=tag+' · Vista: '+vista+' · Escala '+(S.scale===1?'1:1 (sin calibrar)':'× '+S.scale.toFixed(3));
   x.fillStyle='#f4eee2';x.textBaseline='middle';x.font='600 '+Math.round(fh*.3)+'px Inter,Arial,sans-serif';x.fillText(l1.slice(0,140),fh*.3,h+fh*.34);
   x.fillStyle='#b9b2a5';x.font='500 '+Math.round(fh*.26)+'px Inter,Arial,sans-serif';x.fillText(l2.slice(0,160),fh*.3,h+fh*.72);
   const url=c.toDataURL('image/png'),b64=url.slice(url.indexOf(',')+1);
@@ -887,7 +887,7 @@ function rep3d(rows){const vs=rows.filter(x=>x.r.kind==='visor');let h='';
   if(S.notes.length)h+=`<table class="t"><tr><th>Anotación</th><th>X · Y · Z (m)</th></tr>${S.notes.map(n=>`<tr><td>${esc(n.txt)}</td><td>${pos(n.p)}</td></tr>`).join('')}</table>`;
   return h}
 // ---- informe pericial (v0.9; ver docs/informe-pericial.md) ----
-const WEB_VER='0.10';
+const WEB_VER='0.11';
 function appInfo(){let i={};try{if(NATIVE)i=JSON.parse(A3.info())}catch(e){}return i}
 function appVer(){return appInfo().version||WEB_VER}
 const evKey=v=>String(v==null?'':v).trim();

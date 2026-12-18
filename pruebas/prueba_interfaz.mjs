@@ -65,6 +65,12 @@ console.log('Interfaz en modo navegador (sin conexión):');
   ok(externas.length === 0, 'no intenta cargar recursos externos' + (externas.length ? ': ' + externas.slice(0, 3).join(', ') : ''));
   const fuentes = await page.evaluate(async () => { const f = []; for (const [n, w] of [['Inter', 400], ['Inter', 600], ['Space Grotesk', 600], ['Manrope', 800]]) if (!(await document.fonts.load(`${w} 16px "${n}"`)).length) f.push(n + ' ' + w); return f; });
   ok(fuentes.length === 0, 'fuentes locales cargadas (Inter, Space Grotesk, Manrope)' + (fuentes.length ? ' faltan: ' + fuentes : ''));
+  const html = (await import('node:fs')).readFileSync(new URL('../app/src/main/assets/www/index.html', import.meta.url), 'utf8');
+  const webVer = (html.match(/const WEB_VER='([^']+)'/) || [])[1];
+  const gradle = (await import('node:fs')).readFileSync(new URL('../app/build.gradle.kts', import.meta.url), 'utf8');
+  const apkVer = (gradle.match(/versionName = "([^"]+)"/) || [])[1];
+  ok(webVer && webVer === apkVer, `versión de la interfaz (${webVer}) igual a la del APK (${apkVer})`);
+  ok(!/'a3Des v\d/.test(html), 'la franja de las vistas capturadas usa la versión real (sin versión fija)');
   for (const [b, sel] of [['vcaso', '#caso'], ['vfoto', '#photo'], ['vreg', '#reg'], ['v3d', 'main']]) {
     await page.click('#' + b);
     ok(await page.$eval(sel, el => !el.hidden), `pestaña ${b} se muestra`);

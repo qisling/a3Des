@@ -130,3 +130,22 @@ Registro de las sesiones automáticas de 01 a 07 h. Cada sesión lee este archiv
 - Las pruebas de Kotlin cubren los algoritmos, no el Keystore real ni el puente (requieren equipo o emulador; posible prueba instrumentada futura).
 - El estado del visor 3D en localStorage sigue sin cifrar.
 - No se midió rendimiento en el P30 Pro (informe con muchas fotos).
+
+### 07 h · Cierre (v0.11) — completado
+**Hecho**
+- `docs/manual-usuario.md`: instalación, seguridad del equipo, caso, fotografía por planos, medición AR, escaneo 3D, registro y custodia, medición sobre fotos, visor forense, informe y JSON, estación, problemas frecuentes.
+- `docs/protocolo-operativo.md`: propuesta de procedimiento en terreno (preparación con lista de chequeo, llegada, fijación por evidencia, medición y escaneo, cierre en el sitio, traspaso y respaldo, procesamiento en estación, informe, conservación y baja del equipo, limitaciones conocidas). Declara que complementa y no reemplaza la normativa institucional.
+- `CHANGELOG.md` (0.2 → 0.11). README con índice de documentación, estado de validación y próximas versiones actualizadas (la exportación para CartiYA! ya estaba hecha).
+- El paquete `a3Des-estacion.zip` incluye ahora el manual y el protocolo.
+- **Revisión final — corrección:** la franja de datos de las vistas capturadas en el visor 3D decía `a3Des v0.8` fijo (también el texto inicial del encabezado). Ahora usa la versión real (`appVer()`). Nueva comprobación en la prueba de interfaz: versión de la interfaz = versión del APK y sin versión fija en la franja.
+- Versión 0.11 (versionCode 11; `APP_VERSION`, `WEB_VER`, estación).
+
+**Probado**
+- `node --check` del módulo; prueba de interfaz 25/25 (Chromium sin conexión, modo navegador y puente simulado); estación 16/16; `py_compile`; YAML del workflow.
+- GitHub Actions: ver resultado en el commit (Compilar APK con pruebas unitarias + Pruebas automáticas).
+
+**Pendiente / riesgos (resumen de la noche)**
+- Todo lo nuevo de la noche (bloqueo, cifrado, firma, calidad del escaneo, visor, informe) está probado en simulación y CI, **no en el P30 Pro**. Prioridad: instalar 0.11 y recorrer la lista de prueba del mensaje final.
+- Validar precisión de medición AR y escala del escaneo contra huincha/instrumento calibrado antes de usarlas como medida única.
+- Estado del visor 3D sin cifrar y no ligado al caso; sin sello de tiempo de tercero; visor web no verifica firmas.
+- GitHub Pages sigue sin activar (acción del usuario): el flujo "Visor web" falla por eso.
