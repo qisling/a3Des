@@ -9,21 +9,23 @@ Convierte el **paquete de escaneo** que genera la app (`a3des_SCAN_*.zip`) en un
 4. **Informe:** `informe_reconstruccion.json` registra las huellas de entrada y de salida, para mantener la cadena de custodia.
 
 ## Instalación (Windows, una sola vez)
-1. Instala **Python 3.10 o superior** desde https://www.python.org (marca "Add Python to PATH").
-2. Haz doble clic en `instalar_windows.bat`.
-3. Descarga **Brush** desde https://github.com/ArthurBrussee/brush/releases, descomprímelo y deja `brush.exe` en esta misma carpeta.
+1. Instala **Python 3.10 o superior** desde https://www.python.org (marca **"Add Python to PATH"**). Si ya lo tienes, salta este paso.
+2. Descomprime `a3Des-estacion.zip` en una carpeta, por ejemplo `C:\a3Des`.
+3. Haz doble clic en **`instalar_windows.bat`**. Muestra tu tarjeta de video, instala las dependencias y **descarga Brush automáticamente**.
 
 ## Uso
 1. En la app: **Registro › Escanear sitio 3D**. Recorre el sitio lentamente y toca **Terminar y sellar**.
 2. Toca **Guardar en Descargas** y copia el ZIP al computador.
-3. Arrastra el ZIP sobre `reconstruir.bat`, o ejecuta:
+3. Arrastra el ZIP sobre **`reconstruir.bat`**. Para sumar fotos de la cámara o del dron, selecciona **el ZIP y la carpeta de fotos a la vez** y arrástralos juntos. O ejecuta:
    ```
    python a3des_estacion.py a3des_SCAN_20261218_101500.zip
    ```
 4. Abre `a3des_escena.ply` (o `a3des_preliminar.ply` si no usaste Brush) en **a3Des › Escena 3D › Abrir escaneo**.
 5. Para verlo en un casco (Meta Quest), abre la versión web de a3Des en el navegador del casco y toca **VR**.
 
-## Fotos de cámara externa (opcional)
+## Fotos de cámara externa o dron (opcional)
+También sirven las fotos **RGB del dron** (por ejemplo la cámara gran angular o zoom de un Zenmuse H20T/H30T). No mezcles las imágenes térmicas: déjalas fuera de la carpeta. Para sitios abiertos, el dron aporta la vista cenital y el teléfono los detalles a nivel de piso.
+
 Puedes complementar el escaneo del teléfono con fotos de una **cámara réflex o mirrorless**. Dan más detalle y mejor color en las evidencias.
 ```
 python a3des_estacion.py paquete.zip --fotos carpeta_fotos

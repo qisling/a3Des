@@ -1,7 +1,4 @@
 @echo off
-echo Instalando dependencias de la estacion a3Des...
-python -m pip install --upgrade pip
-python -m pip install -r "%~dp0requirements.txt"
-echo.
-echo Listo. Ahora descarga Brush y deja brush.exe en esta carpeta.
+chcp 65001 >nul
+powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0instalar.ps1"
 pause

@@ -2,6 +2,11 @@
 
 Formato: versión · fecha · cambios. Ninguna versión cambia el formato de los datos sin migración: lo capturado con versiones anteriores sigue funcionando y verificándose.
 
+## 0.13.1 · 18-12-2026 · Estación para Windows
+- `instalar_windows.bat`: muestra la tarjeta de video, instala las dependencias de Python y **descarga Brush automáticamente** (última versión para Windows).
+- `reconstruir.bat`: arrastrar el ZIP del escaneo, o el ZIP junto con una carpeta de fotos de cámara o dron.
+- Documentación: uso de fotos RGB de dron (sin las térmicas).
+
 ## 0.13 · 18-12-2026 · Fotos en 3D
 - **Fotos en 3D:** al abrir un escaneo (*Registro › Ver en 3D*) se puede recorrer el sitio foto por foto. Cada fotografía aparece en la posición y dirección exactas donde se tomó (pose ARCore), alineada con los puntos, con transparencia ajustable y botones anterior/siguiente. Las posiciones de todas las fotos se marcan en celeste.
 - El escaneo guarda copias livianas de las fotos (máx. 1024 px, hasta 150) con su pose e intrínsecos; los originales siguen en el paquete sellado.
