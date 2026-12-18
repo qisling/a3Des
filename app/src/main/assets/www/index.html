@@ -1,0 +1,550 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>a3Des</title>
+<meta name="claude:search" content="Prototipo de app para revisar un sitio del suceso en 3D y realidad virtual. Se abre un modelo escaneado o una escena de ejemplo montada, se marcan evidencias numeradas, se miden distancias y trayectorias, se calibra la escala y se ve la escena desde la altura de un testigo. También permite tomar fotos o grabar video y medir sobre la imagen con referencia o rectificación de perspectiva de cuatro puntos. Visor 3D con panel de fijación y exportación de planilla, estilo ficha técnica azul cobalto.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0a0d18);--ink:light-dark(#10131a,#e8ebf5);--mut:light-dark(#5a6275,#9aa3b8);--zone:light-dark(#eef2ff,#141a2e);--line:light-dark(#d5dbec,#26304d);--co:#1240e0;--ev:#f5c400;--red:#d6262b}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2{font-family:"Space Grotesk",Inter,sans-serif;font-weight:600;line-height:1.05;margin:0}
+button,.btn{font:500 15px Inter,sans-serif;min-height:44px;padding:0 14px;border-radius:10px;border:1px solid var(--line);background:var(--zone);color:var(--ink);cursor:pointer;display:inline-flex;align-items:center;gap:6px}
+button:focus-visible,.btn:focus-within{outline:3px solid var(--ev);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+header{background:var(--co);color:#fff;padding:14px 16px;display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between}
+header h1{font-size:32px}
+header p{margin:2px 0 0;font-size:13px;opacity:.85}
+header .acts{display:flex;gap:8px;flex-wrap:wrap}
+header .btn,header button{background:#fff;color:#10131a;border:0}
+header input{position:absolute;opacity:0;width:1px;height:1px}
+</style>
+<header>
+  <div>
+    <h1>a3Des</h1>
+    <p>Sitio del suceso en 3D y VR · v0.2</p>
+  </div>
+  <div class="acts">
+    <div class="seg" role="tablist"><button id="v3d" type="button" aria-pressed="true">Escena 3D</button><button id="vfoto" type="button" aria-pressed="false">Fotos y video</button><button id="vreg" type="button" aria-pressed="false">Registro</button></div>
+    <label class="btn only3d" for="file">Abrir escaneo<input id="file" type="file" accept=".glb,.gltf,.obj,.ply"></label>
+    <button id="demo" class="only3d" type="button">Escena de ejemplo</button>
+  </div>
+</header>
+<style>
+.seg{display:flex;background:rgba(255,255,255,.18);border-radius:12px;padding:3px;gap:3px}
+.seg button{background:transparent!important;color:#fff!important;min-height:40px}
+.seg button[aria-pressed=true]{background:#fff!important;color:#10131a!important}
+body.foto .only3d{display:none}
+</style>
+
+<style>
+main{display:grid;grid-template-columns:minmax(0,1fr)}
+@media(min-width:960px){main{grid-template-columns:minmax(0,1fr) 380px;height:calc(100vh - 76px)}#stage{height:100%!important}aside{overflow:auto;border-left:1px solid var(--line)}}
+#stage{position:relative;height:62vh;min-height:360px;background:#1c2130;overflow:hidden;touch-action:none}
+#stage canvas{display:block}
+#hint{position:absolute;top:10px;left:10px;right:10px;background:rgba(10,13,24,.82);color:#fff;font-size:14px;padding:8px 12px;border-radius:10px;pointer-events:none}
+#tag{position:absolute;bottom:72px;left:10px;color:#fff;font-size:13px;background:rgba(10,13,24,.6);padding:3px 8px;border-radius:6px}
+#tools{position:absolute;left:0;right:0;bottom:0;display:flex;gap:6px;padding:10px;overflow-x:auto;background:linear-gradient(transparent,rgba(10,13,24,.7))}
+#tools button{flex:none;background:rgba(255,255,255,.92);color:#10131a;border:0}
+#tools button[aria-pressed=true]{background:var(--ev);font-weight:600}
+#vr{position:absolute;top:56px;right:10px}
+#vr button{position:static!important;left:auto!important;bottom:auto!important;width:auto!important;padding:0 14px!important;min-height:40px;font:600 13px Inter,sans-serif!important;background:var(--co)!important;color:#fff!important;border:0!important;border-radius:10px!important;opacity:1!important}
+</style>
+<main>
+<section id="stage" aria-label="Visor 3D">
+  <div id="hint">Cargando visor…</div>
+  <div id="tag"></div>
+  <div id="vr"></div>
+  <nav id="tools" aria-label="Herramientas"></nav>
+</section>
+
+<style>
+aside{padding:16px;display:grid;gap:18px;align-content:start}
+aside h2{font-size:20px;margin-bottom:8px;display:flex;justify-content:space-between;align-items:baseline}
+aside h2 small{font:500 13px Inter,sans-serif;color:var(--mut)}
+.scale{background:var(--zone);border-radius:12px;padding:12px;font-size:14px}
+.scale b{font-family:"Space Grotesk",sans-serif;font-size:22px;display:block}
+.list{display:grid;gap:8px;margin:0;padding:0;list-style:none}
+.list li{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:10px;align-items:center;border:1px solid var(--line);border-radius:12px;padding:8px 10px}
+.num{width:34px;height:34px;border-radius:8px;background:var(--ev);color:#10131a;display:grid;place-items:center;font:600 16px "Space Grotesk",sans-serif}
+.num.m{background:var(--co);color:#fff;font-size:12px}.num.t{background:var(--red);color:#fff;font-size:12px}
+.list p{margin:0;font-size:14px}.list small{color:var(--mut);font-size:13px;display:block}
+.list .row{display:flex;gap:4px}.list .row button{min-height:40px;padding:0 10px;font-size:13px}
+.empty{color:var(--mut);font-size:14px;margin:0}
+.bar{display:flex;flex-wrap:wrap;gap:8px}
+#msg{font-size:13px;color:var(--mut);min-height:1em;margin:0}
+.note{font-size:13px;color:var(--mut);margin:0}
+</style>
+<aside>
+  <div class="scale" id="scaleBox"></div>
+  <div>
+    <h2>Evidencias <small id="evCount"></small></h2>
+    <ul class="list" id="evList"></ul>
+  </div>
+  <div>
+    <h2>Mediciones <small id="msCount"></small></h2>
+    <ul class="list" id="msList"></ul>
+  </div>
+  <div class="bar">
+    <button id="undo" type="button">Deshacer</button>
+    <button id="csv" type="button">Copiar planilla</button>
+    <button id="json" type="button">Copiar proyecto</button>
+    <button id="clear" type="button">Borrar todo</button>
+  </div>
+  <p id="msg" role="status"></p>
+  <p class="note">La escena de ejemplo es montada, no corresponde a un caso real. Para escanear, usa una app como Polycam o Scaniverse en el iPhone y exporta en .glb.</p>
+</aside>
+</main>
+
+<style>
+#photo{display:grid;grid-template-columns:minmax(0,1fr)}
+@media(min-width:960px){#photo{grid-template-columns:minmax(0,1fr) 380px;height:calc(100vh - 76px)}#pwrap{height:100%!important}#photo aside{overflow:auto;border-left:1px solid var(--line)}}
+#photo[hidden],main[hidden]{display:none}
+.pv{position:relative;display:grid;grid-template-rows:auto minmax(0,1fr)}
+.cap{display:flex;gap:8px;padding:10px;background:var(--zone);overflow-x:auto}
+.cap .btn{flex:none}.cap input{position:absolute;opacity:0;width:1px;height:1px}
+.cap .pri{background:var(--co);color:#fff;border:0}
+#pwrap{position:relative;height:62vh;min-height:360px;background:#1c2130;overflow:hidden;touch-action:none}
+#pc{display:block}
+#phint{position:absolute;top:10px;left:10px;right:10px;background:rgba(10,13,24,.82);color:#fff;font-size:14px;padding:8px 12px;border-radius:10px;pointer-events:none}
+#ptools{position:absolute;left:0;right:0;bottom:0;display:flex;gap:6px;padding:10px;overflow-x:auto;background:linear-gradient(transparent,rgba(10,13,24,.7))}
+#ptools button{flex:none;background:rgba(255,255,255,.92);color:#10131a;border:0}
+#ptools button[aria-pressed=true]{background:var(--ev);font-weight:600}
+#zoom{position:absolute;top:56px;right:10px;display:grid;gap:6px}
+#zoom button{background:rgba(255,255,255,.92);color:#10131a;border:0;justify-content:center;width:44px;padding:0}
+#vbox{background:#0a0d18;padding:10px;display:grid;gap:8px}
+#vbox video{width:100%;max-height:40vh;background:#000;border-radius:8px}
+#vbox[hidden]{display:none}
+#thumbs{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px}
+#thumbs button{flex:none;padding:0;width:72px;height:72px;overflow:hidden;border-width:2px}
+#thumbs button[aria-pressed=true]{border-color:var(--ev)}
+#thumbs img{width:100%;height:100%;object-fit:cover}
+.tip{background:var(--zone);border-radius:12px;padding:12px;font-size:14px;margin:0}
+</style>
+<section id="photo" hidden>
+  <div class="pv">
+    <div class="cap">
+      <label class="btn pri" for="pcam">Tomar foto<input id="pcam" type="file" accept="image/*" capture="environment"></label>
+      <label class="btn pri" for="vcam">Grabar video<input id="vcam" type="file" accept="video/*" capture="environment"></label>
+      <label class="btn" for="pgal">Galería<input id="pgal" type="file" accept="image/*,video/*" multiple></label>
+    </div>
+    <div>
+      <div id="vbox" hidden>
+        <video id="vid" playsinline controls muted></video>
+        <div class="bar"><button id="grab" type="button" class="ok" style="background:var(--co);color:#fff;border:0">Capturar este cuadro para medir</button><button id="vclose" type="button">Cerrar video</button></div>
+      </div>
+      <div id="pwrap">
+        <canvas id="pc"></canvas>
+        <div id="phint">Toma una foto o graba un video del sitio para empezar.</div>
+        <div id="zoom"><button id="zin" type="button" aria-label="Acercar">+</button><button id="zout" type="button" aria-label="Alejar">−</button><button id="zfit" type="button" aria-label="Ajustar">⤢</button></div>
+        <nav id="ptools" aria-label="Herramientas de foto"></nav>
+      </div>
+    </div>
+  </div>
+  <aside>
+    <p class="tip">Antes de fotografiar, deja en el piso un <b>testigo métrico</b> o una hoja carta (21,6 × 27,9 cm). Con sus 4 esquinas la app corrige la perspectiva y mide sobre ese plano.</p>
+    <div class="scale" id="pcal"></div>
+    <div>
+      <h2>Mediciones en la imagen <small id="pcount"></small></h2>
+      <ul class="list" id="plist"></ul>
+    </div>
+    <div>
+      <h2>Fotos y cuadros <small id="tcount"></small></h2>
+      <div id="thumbs"></div>
+    </div>
+    <div class="bar">
+      <button id="pundo" type="button">Deshacer</button>
+      <button id="pcopy" type="button">Copiar medidas</button>
+      <button id="pclr" type="button">Quitar calibración</button>
+    </div>
+    <p id="pmsg" class="note" role="status"></p>
+  </aside>
+</section>
+
+<style>
+header{padding-top:max(14px,env(safe-area-inset-top))}
+#reg{padding:16px;display:grid;gap:16px;max-width:1240px;margin:0 auto}
+#reg[hidden]{display:none}
+#caps{background:var(--zone);border-radius:12px;padding:14px;font-size:14px}
+#caps b{font-family:"Space Grotesk",sans-serif;font-size:20px;display:block;margin-bottom:4px}
+.tier{display:grid;gap:6px;margin:10px 0 0;padding:0;list-style:none}
+.tier li{display:flex;gap:8px;align-items:baseline}
+.tier i{font-style:normal;font-weight:600;min-width:1.2em}.tier .si{color:#14804a}.tier .no{color:var(--mut)}
+#rlist{display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(min(100%,340px),1fr))}
+.rc{border:1px solid var(--line);border-radius:14px;overflow:hidden;display:grid;grid-template-columns:96px minmax(0,1fr)}
+.rc .th{background:#1c2130;display:grid;place-items:center;color:#fff;font:600 13px "Space Grotesk",sans-serif}
+.rc .th img{width:100%;height:100%;object-fit:cover}
+.rc .bd{padding:10px 12px;font-size:13px;display:grid;gap:4px}
+.rc .bd p{margin:0}.rc h3{font:600 15px "Space Grotesk",sans-serif;margin:0;overflow-wrap:anywhere}
+.rc code{font-size:11px;background:var(--zone);padding:4px 6px;border-radius:6px;display:block;overflow-wrap:anywhere}
+.badge{display:inline-block;font-size:12px;font-weight:600;padding:2px 8px;border-radius:99px;background:var(--co);color:#fff}
+.badge.imp{background:var(--zone);color:var(--ink);border:1px solid var(--line)}
+.rc .row{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}.rc .row button{min-height:40px;font-size:13px;padding:0 10px}
+.ver{font-weight:600}.ver.ok{color:#14804a}.ver.bad{color:var(--red)}
+</style>
+<section id="reg" hidden>
+  <div id="caps"></div>
+  <div class="bar">
+    <button id="rphoto" type="button" class="ok" style="background:var(--co);color:#fff;border:0">Tomar foto</button>
+    <button id="rvideo" type="button" class="ok" style="background:var(--co);color:#fff;border:0">Grabar video</button>
+    <button id="rcsv" type="button">Exportar registro (CSV)</button>
+  </div>
+  <div>
+    <h2 style="font-size:24px;margin-bottom:6px">Cadena de custodia digital <small id="rcount" style="font:500 14px Inter;color:var(--mut)"></small></h2>
+    <p class="note">Cada foto o video tomado con a3Des recibe su huella SHA-256 al instante de la captura, junto con la fecha, la hora, el GPS y el equipo. "Verificar" recalcula la huella: si coincide, el archivo no ha sido alterado.</p>
+  </div>
+  <div id="rlist"></div>
+  <p id="rmsg" class="note" role="status"></p>
+</section>
+
+<style>
+dialog{border:0;border-radius:16px;padding:18px;width:min(420px,92vw);background:var(--bg);color:var(--ink)}
+dialog::backdrop{background:rgba(10,13,24,.6)}
+dialog h2{font-size:22px;margin-bottom:12px}
+dialog label{display:grid;gap:4px;font-size:14px;margin-bottom:10px;color:var(--mut)}
+dialog input,dialog select,dialog textarea{font:16px Inter,sans-serif;padding:10px;border-radius:10px;border:1px solid var(--line);background:var(--zone);color:var(--ink);min-height:44px}
+dialog .bar{justify-content:flex-end;margin-top:6px}
+dialog .ok{background:var(--co);color:#fff;border:0}
+</style>
+<dialog id="dlg"><form id="dform" method="dialog"><h2 id="dtitle"></h2><div id="dbody"></div><div class="bar"><button type="button" id="dcancel">Cancelar</button><button class="ok" id="dok" type="submit">Guardar</button></div></form></dialog>
+
+<script type="importmap">
+{"imports":{"three":"./lib/three/build/three.module.js","three/addons/":"./lib/three/examples/jsm/"}}
+</script>
+<script type="module">
+import * as THREE from 'three';
+import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+import {OBJLoader} from 'three/addons/loaders/OBJLoader.js';
+import {PLYLoader} from 'three/addons/loaders/PLYLoader.js';
+import {VRButton} from 'three/addons/webxr/VRButton.js';
+{
+const $=i=>document.getElementById(i);
+const stage=$('stage'),hint=$('hint');
+const TIPOS=['Vaina','Proyectil','Arma','Mancha pardo-rojiza','Huella','Celular o dispositivo','Documento','Prenda','Impacto','Otro'];
+const MODOS=[['orbit','Recorrer','Arrastra para girar, pellizca para acercar.'],['ev','Evidencia','Toca una superficie para fijar una evidencia.'],['dist','Medir','Toca dos puntos para medir la distancia.'],['tray','Trayectoria','Toca el origen y luego el punto de impacto.'],['wit','Testigo','Toca el piso donde estaba el testigo para ver desde su altura.'],['scale','Escala','Toca dos puntos de medida conocida (ej. una huincha) para calibrar.']];
+let S={sceneId:'demo',ev:[],ms:[],scale:1,next:1,eye:1.6},mode='orbit',pend=null,undo=[],U=.15,saved=null;
+
+// ---- three ----
+const renderer=new THREE.WebGLRenderer({antialias:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+renderer.xr.enabled=true;
+stage.prepend(renderer.domElement);
+const scene=new THREE.Scene();scene.background=new THREE.Color(0x1c2130);
+const camera=new THREE.PerspectiveCamera(60,1,.02,800);
+const controls=new OrbitControls(camera,renderer.domElement);controls.enableDamping=true;
+scene.add(new THREE.HemisphereLight(0xffffff,0x445066,1.1));
+const sun=new THREE.DirectionalLight(0xffffff,1.4);sun.position.set(3,6,4);scene.add(sun);
+const world=new THREE.Group(),annot=new THREE.Group();scene.add(world,annot);
+const temp=new THREE.Group();scene.add(temp);
+try{$('vr').appendChild(VRButton.createButton(renderer))}catch(e){}
+
+const ro=new ResizeObserver(()=>{const w=stage.clientWidth,h=stage.clientHeight;renderer.setSize(w,h);camera.aspect=w/h;camera.updateProjectionMatrix()});ro.observe(stage);
+renderer.setAnimationLoop(()=>{controls.update();renderer.render(scene,camera)});
+
+// ---- helpers ----
+const V=a=>new THREE.Vector3(...a),A=v=>[+v.x.toFixed(3),+v.y.toFixed(3),+v.z.toFixed(3)];
+const m=(c,o={})=>new THREE.MeshStandardMaterial({color:c,roughness:.85,...o});
+function box(w,h,d,c,x,y,z,g){const b=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m(c));b.position.set(x,y,z);g.add(b);return b}
+function say(t){$('msg').textContent=t;clearTimeout(say.t);say.t=setTimeout(()=>$('msg').textContent='',3500)}
+const fmt=d=>(d*S.scale).toFixed(2)+' m';
+function sprite(text,bg,fg,w=256,h=96){
+  const c=document.createElement('canvas');c.width=w;c.height=h;const x=c.getContext('2d');
+  x.fillStyle=bg;x.beginPath();x.roundRect(4,4,w-8,h-8,18);x.fill();
+  x.fillStyle=fg;x.font='600 '+Math.round(h*.52)+'px "Space Grotesk",sans-serif';x.textAlign='center';x.textBaseline='middle';x.fillText(text,w/2,h/2+2);
+  const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;
+  const s=new THREE.Sprite(new THREE.SpriteMaterial({map:t,depthTest:false}));s.renderOrder=10;s.scale.set(U*w/h*.9,U*.9,1);return s}
+function line(a,b,col,dashed){
+  const g=new THREE.BufferGeometry().setFromPoints([a,b]);
+  const mt=dashed?new THREE.LineDashedMaterial({color:col,dashSize:U*.3,gapSize:U*.2,depthTest:false}):new THREE.LineBasicMaterial({color:col,depthTest:false});
+  const l=new THREE.Line(g,mt);if(dashed)l.computeLineDistances();l.renderOrder=9;return l}
+function dot(p,col,r=U*.12){const s=new THREE.Mesh(new THREE.SphereGeometry(r,16,12),new THREE.MeshBasicMaterial({color:col,depthTest:false}));s.position.copy(p);s.renderOrder=9;return s}
+
+// ---- demo scene (montada) ----
+function buildDemo(){
+  const g=new THREE.Group();
+  const c=document.createElement('canvas');c.width=c.height=256;const x=c.getContext('2d');
+  x.fillStyle='#c9c4b8';x.fillRect(0,0,256,256);x.strokeStyle='#a9a396';x.lineWidth=3;x.strokeRect(0,0,256,256);
+  const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(10,8);t.colorSpace=THREE.SRGBColorSpace;
+  const fl=new THREE.Mesh(new THREE.PlaneGeometry(6,5),new THREE.MeshStandardMaterial({map:t,roughness:.9}));fl.rotation.x=-Math.PI/2;g.add(fl);
+  box(6,2.5,.1,0xe6e1d6,0,1.25,-2.55,g);box(.1,2.5,5,0xdcd6c9,-3.05,1.25,0,g);box(.1,1,2,0xdcd6c9,3.05,.5,-1.5,g);
+  box(1.4,.9,.02,0x9fc3dd,1.2,1.5,-2.49,g);
+  box(1.2,.04,.8,0x7a5536,1.4,.75,-.9,g);for(const[a,b]of[[.85,-1.25],[1.95,-1.25],[.85,-.55],[1.95,-.55]])box(.05,.73,.05,0x5e4029,a,.365,b,g);
+  const ch=new THREE.Group();box(.42,.04,.42,0x5e4029,0,.45,0,ch);box(.42,.45,.04,0x5e4029,0,.7,-.19,ch);for(const[a,b]of[[-.18,-.18],[.18,-.18],[-.18,.18],[.18,.18]])box(.04,.43,.04,0x4b3220,a,.22,b,ch);
+  ch.position.set(1.4,0,-.25);g.add(ch);
+  const ch2=ch.clone();ch2.rotation.z=Math.PI/2;ch2.position.set(.3,.22,-1.2);g.add(ch2);
+  box(.9,.45,2.1,0x3f5a73,-2.5,.23,.2,g);box(.2,.85,2.1,0x3f5a73,-2.9,.43,.2,g);
+  box(.08,2.1,.9,0x6b4a2f,3.02,1.05,1.2,g);
+  const P=[[0,0],[.05,.12],[.2,.15],[.25,.35],[.35,.42],[.42,.3],[.45,.18],[1,.2],[1.05,.12],[1.7,.14],[1.75,.05],[1.75,-.05],[1.68,-.06],[1.1,-.08],[1.05,-.18],[1.6,-.32],[1.62,-.4],[1,-.3],[.45,-.2],[.4,-.35],[.3,-.45],[.22,-.35],[.2,-.15],[.05,-.12]];
+  const ox=-.3,oz=.7,mat=new THREE.LineBasicMaterial({color:0xffffff});
+  g.add(new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints(P.map(([u,v])=>new THREE.Vector3(ox+u,.005,oz+v))),mat));
+  const hc=[];for(let i=0;i<32;i++){const a=i/32*Math.PI*2;hc.push(new THREE.Vector3(ox-.14+Math.cos(a)*.12,.005,oz+Math.sin(a)*.12))}
+  g.add(new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints(hc),mat));
+  const v=new THREE.Mesh(new THREE.CylinderGeometry(.006,.006,.022,12),m(0xc8a040,{metalness:.8,roughness:.3}));v.rotation.z=Math.PI/2;v.position.set(1.1,.006,.9);g.add(v);
+  box(.075,.01,.15,0x111111,-.9,.005,1.4,g);
+  const cup=new THREE.Mesh(new THREE.CylinderGeometry(.04,.035,.11,16),m(0xdde8ee,{transparent:true,opacity:.7}));cup.position.set(1.7,.825,-1.05);g.add(cup);
+  const imp=new THREE.Mesh(new THREE.CircleGeometry(.025,16),m(0x222222));imp.position.set(-.6,1.15,-2.495);g.add(imp);
+  return g}
+const DEMO={ev:[{id:1,n:1,tipo:'Vaina',desc:'Vaina percutida, cerca del pie derecho',p:[1.1,.006,.9]},{id:2,n:2,tipo:'Celular o dispositivo',desc:'Teléfono boca abajo',p:[-.9,.01,1.4]},{id:3,n:3,tipo:'Impacto',desc:'Orificio en muro norte',p:[-.6,1.15,-2.49]}],ms:[{id:4,kind:'tray',a:[1.6,1.35,1.8],b:[-.6,1.15,-2.49]},{id:5,kind:'dist',a:[1.1,.006,.9],b:[-.3,.005,.7]}],scale:1,next:6};
+
+// ---- load ----
+function clearWorld(){world.traverse(o=>{o.geometry?.dispose?.()});world.clear()}
+function fit(){
+  const b=new THREE.Box3().setFromObject(world),sz=b.getSize(new THREE.Vector3()),c=b.getCenter(new THREE.Vector3());
+  const r=Math.max(sz.x,sz.y,sz.z)||1;U=Math.min(Math.max(r/40,.03),2);
+  controls.target.copy(c);camera.position.set(c.x+r*.55,c.y+r*.55,c.z+r*.85);camera.near=r/500;camera.far=r*50;camera.updateProjectionMatrix();
+  controls.enableZoom=controls.enablePan=true;saved=null}
+function store(){try{localStorage.setItem('revive3d:'+S.sceneId,JSON.stringify(S))}catch(e){}}
+function restore(id,fallback){let d=null;try{d=JSON.parse(localStorage.getItem('revive3d:'+id))}catch(e){}S={...{ev:[],ms:[],scale:1,next:1,eye:1.6},...(d||fallback||{}),sceneId:id};undo=[]}
+function loadDemo(){clearWorld();world.add(buildDemo());restore('demo',JSON.parse(JSON.stringify(DEMO)));fit();$('tag').textContent='Escena de ejemplo (montada)';draw();setMode('orbit')}
+function place(obj,name){
+  clearWorld();const b=new THREE.Box3().setFromObject(obj),c=b.getCenter(new THREE.Vector3());
+  obj.position.sub(new THREE.Vector3(c.x,b.min.y,c.z));world.add(obj);
+  restore('f:'+name);fit();$('tag').textContent=name;draw();setMode('orbit');
+  say('Modelo cargado. Si el escaneo no trae escala real, calíbrala con la herramienta Escala.')}
+$('file').addEventListener('change',async e=>{
+  const f=e.target.files[0];if(!f)return;hint.textContent='Procesando '+f.name+'…';
+  const ext=f.name.split('.').pop().toLowerCase();
+  try{
+    const buf=await f.arrayBuffer();
+    if(ext==='glb'||ext==='gltf'){new GLTFLoader().parse(buf,'',g=>place(g.scene,f.name),err=>{say('No se pudo leer el archivo. Si es .gltf con archivos aparte, expórtalo como .glb.');setMode(mode)})}
+    else if(ext==='obj'){const o=new OBJLoader().parse(new TextDecoder().decode(buf));o.traverse(n=>{if(n.isMesh&&!n.material?.map)n.material=m(0xbfbfbf)});place(o,f.name)}
+    else if(ext==='ply'){const geo=new PLYLoader().parse(buf);const col=!!geo.attributes.color;let o;
+      if(geo.index){geo.computeVertexNormals();o=new THREE.Mesh(geo,m(0xbfbfbf,{vertexColors:col}))}else{o=new THREE.Points(geo,new THREE.PointsMaterial({size:.01,vertexColors:col,color:col?0xffffff:0xbfbfbf}))}
+      place(o,f.name)}
+    else say('Formato no soportado. Usa .glb, .obj o .ply.')
+  }catch(err){say('Error al abrir el archivo.')}
+  e.target.value=''});
+$('demo').addEventListener('click',loadDemo);
+
+// ---- draw annotations ----
+function draw(){
+  annot.traverse(o=>{o.material?.map?.dispose?.();o.material?.dispose?.();o.geometry?.dispose?.()});annot.clear();
+  for(const e of S.ev){const p=V(e.p),top=p.clone().add(new THREE.Vector3(0,U*1.4,0));
+    annot.add(dot(p,0xf5c400),line(p,top,0xf5c400));const s=sprite(String(e.n),'#f5c400','#10131a',128,96);s.position.copy(top);annot.add(s)}
+  for(const q of S.ms){const a=V(q.a),b=V(q.b),mid=a.clone().lerp(b,.5);
+    if(q.kind==='dist'){annot.add(line(a,b,0x5b8cff),dot(a,0x5b8cff,U*.08),dot(b,0x5b8cff,U*.08));const s=sprite(fmt(a.distanceTo(b)),'#1240e0','#ffffff',320,96);s.position.copy(mid).y+=U*.6;annot.add(s)}
+    else{const d=b.clone().sub(a);annot.add(line(a,b,0xff4d4f),line(a,a.clone().sub(d.clone().setLength(U*8)),0xff4d4f,true),dot(a,0xff4d4f,U*.1));
+      const cone=new THREE.Mesh(new THREE.ConeGeometry(U*.15,U*.4,12),new THREE.MeshBasicMaterial({color:0xff4d4f,depthTest:false}));cone.position.copy(b);cone.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),d.clone().normalize());cone.renderOrder=9;annot.add(cone);
+      const t=traj(q);const s=sprite(t.el+'° · '+t.az+'°','#d6262b','#ffffff',320,96);s.position.copy(mid).y+=U*.6;annot.add(s)}}
+  panel();store()}
+function traj(q){const a=V(q.a),b=V(q.b),d=b.clone().sub(a),h=Math.hypot(d.x,d.z);
+  let az=Math.atan2(d.x,-d.z)*180/Math.PI;if(az<0)az+=360;
+  return{el:(Math.atan2(d.y,h)*180/Math.PI).toFixed(1),az:az.toFixed(0),len:fmt(d.length())}}
+
+// ---- panel ----
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
+const pos=p=>p.map(v=>(v*S.scale).toFixed(2)).join(' · ');
+function panel(){
+  $('scaleBox').innerHTML=`<b>Escala ${S.scale===1?'1 : 1':'× '+S.scale.toFixed(3)}</b>${S.scale===1?'Sin calibrar. Se asume que el modelo viene en metros.':'Calibrada con una medida conocida.'} Altura de ojos del testigo: ${S.eye.toFixed(2)} m.`;
+  $('evCount').textContent=S.ev.length+' fijadas';$('msCount').textContent=S.ms.length;
+  $('evList').innerHTML=S.ev.length?[...S.ev].sort((a,b)=>a.n-b.n).map(e=>`<li><span class="num">${e.n}</span><div><p><b>${esc(e.tipo)}</b>${e.desc?' · '+esc(e.desc):''}</p><small>X·Y·Z ${pos(e.p)} m</small></div><div class="row"><button data-go="${e.id}" type="button">Ir</button><button data-ed="${e.id}" type="button">Editar</button><button data-del="${e.id}" type="button" aria-label="Eliminar">✕</button></div></li>`).join(''):'<p class="empty">Usa la herramienta Evidencia y toca la escena.</p>';
+  $('msList').innerHTML=S.ms.length?S.ms.map(q=>{const t=q.kind==='tray'?traj(q):null;
+    return `<li><span class="num ${q.kind==='tray'?'t':'m'}">${q.kind==='tray'?'TRY':'DIST'}</span><div><p><b>${q.kind==='tray'?'Elevación '+t.el+'° · Azimut '+t.az+'°':fmt(V(q.a).distanceTo(V(q.b)))}</b></p><small>${q.kind==='tray'?'Largo origen-impacto '+t.len:'Distancia entre dos puntos'}</small></div><div class="row"><button data-go="${q.id}" type="button">Ir</button><button data-del="${q.id}" type="button" aria-label="Eliminar">✕</button></div></li>`}).join(''):'<p class="empty">Sin mediciones todavía.</p>'}
+document.querySelector('aside').addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!b)return;
+  if(b.dataset.del){const id=+b.dataset.del;S.ev=S.ev.filter(x=>x.id!==id);S.ms=S.ms.filter(x=>x.id!==id);draw()}
+  if(b.dataset.go){const id=+b.dataset.go,it=S.ev.find(x=>x.id===id)||S.ms.find(x=>x.id===id);const p=it.p?V(it.p):V(it.a).lerp(V(it.b),.5);exitWit();
+    const dir=camera.position.clone().sub(controls.target).setLength(U*14);controls.target.copy(p);camera.position.copy(p).add(dir)}
+  if(b.dataset.ed){const it=S.ev.find(x=>x.id===+b.dataset.ed);evForm(V(it.p),it)}});
+
+// ---- dialog ----
+const dlg=$('dlg');let onOk=null;
+function ask(title,html,ok,label='Guardar'){$('dtitle').textContent=title;$('dbody').innerHTML=html;$('dok').textContent=label;onOk=ok;try{dlg.showModal()}catch(e){dlg.setAttribute('open','')}}
+$('dform').addEventListener('submit',e=>{e.preventDefault();if(onOk&&onOk()!==false)dlg.close()});
+$('dcancel').addEventListener('click',()=>{dlg.close();temp.clear();pend=null});
+function evForm(p,it){
+  const n=it?it.n:Math.max(0,...S.ev.map(x=>x.n))+1;
+  ask(it?'Editar evidencia':'Nueva evidencia',`<label>N° de evidencia<input id="fn" type="number" min="1" value="${n}"></label><label>Tipo<select id="ft">${TIPOS.map(t=>`<option${it&&it.tipo===t?' selected':''}>${t}</option>`).join('')}</select></label><label>Descripción<textarea id="fd" rows="2">${it?esc(it.desc):''}</textarea></label>`,()=>{
+    const d={n:+$('fn').value||n,tipo:$('ft').value,desc:$('fd').value.trim()};
+    if(it)Object.assign(it,d);else{const id=S.next++;S.ev.push({id,...d,p:A(p)});undo.push(id)}
+    temp.clear();draw();say(it?'Evidencia actualizada.':'Evidencia '+d.n+' fijada.')})}
+
+// ---- tools ----
+$('tools').innerHTML=MODOS.map(([k,l])=>`<button type="button" data-m="${k}">${l}</button>`).join('');
+$('tools').addEventListener('click',e=>{const b=e.target.closest('button');if(b)setMode(b.dataset.m)});
+function setMode(k){mode=k;pend=null;temp.clear();
+  for(const b of $('tools').children)b.setAttribute('aria-pressed',b.dataset.m===k);
+  hint.textContent=(MODOS.find(x=>x[0]===k)[2])+(saved?' · Estás en vista de testigo: toca Recorrer para salir.':'');
+  if(k==='orbit')exitWit()}
+function exitWit(){if(!saved)return;camera.position.copy(saved.c);controls.target.copy(saved.t);controls.enableZoom=controls.enablePan=true;saved=null}
+const ray=new THREE.Raycaster(),ptr=new THREE.Vector2();
+function pick(ev){const r=renderer.domElement.getBoundingClientRect();ptr.set((ev.clientX-r.left)/r.width*2-1,-(ev.clientY-r.top)/r.height*2+1);
+  ray.params.Points.threshold=U*.15;ray.setFromCamera(ptr,camera);return ray.intersectObjects(world.children,true)[0]}
+let down=null;
+renderer.domElement.addEventListener('pointerdown',e=>{down={x:e.clientX,y:e.clientY}});
+renderer.domElement.addEventListener('pointerup',e=>{
+  if(!down||Math.hypot(e.clientX-down.x,e.clientY-down.y)>6||mode==='orbit')return;down=null;
+  const h=pick(e);if(!h){hint.textContent='No tocaste ninguna superficie. Intenta de nuevo.';return}
+  const p=h.point.clone();
+  if(mode==='ev')return evForm(p);
+  if(mode==='wit'){if(!saved)saved={c:camera.position.clone(),t:controls.target.clone()};
+    const fw=controls.target.clone().sub(camera.position).setY(0);if(fw.lengthSq()<1e-6)fw.set(0,0,-1);fw.setLength(.01);
+    const eye=p.clone();eye.y+=S.eye/S.scale;camera.position.copy(eye);controls.target.copy(eye).add(fw);controls.enableZoom=controls.enablePan=false;
+    hint.textContent='Vista de testigo a '+S.eye.toFixed(2)+' m. Arrastra para mirar alrededor. Toca otro punto para moverte, o Recorrer para salir.';return}
+  if(!pend){pend=p;temp.add(dot(p,mode==='tray'?0xff4d4f:0xf5c400));hint.textContent=mode==='tray'?'Ahora toca el punto de impacto.':'Ahora toca el segundo punto.';return}
+  const a=pend,b=p;pend=null;temp.clear();
+  if(mode==='scale'){const md=a.distanceTo(b);
+    ask('Calibrar escala',`<label>Distancia real entre los dos puntos (metros)<input id="fr" type="number" step="0.001" min="0.001" inputmode="decimal" placeholder="ej. 1.00"></label><label>Altura de ojos del testigo (metros)<input id="fe" type="number" step="0.01" min="0.5" value="${S.eye}"></label>`,()=>{
+      const r=parseFloat($('fr').value),ey=parseFloat($('fe').value);if(ey>0)S.eye=ey;
+      if(!(r>0)){draw();return}S.scale=r/md;draw();say('Escala calibrada. Todas las medidas se actualizaron.')});setMode('orbit');return}
+  const id=S.next++;S.ms.push({id,kind:mode==='tray'?'tray':'dist',a:A(a),b:A(b)});undo.push(id);draw();setMode(mode)});
+
+// ---- bottom actions ----
+$('undo').addEventListener('click',()=>{const id=undo.pop();if(id==null)return say('Nada que deshacer.');S.ev=S.ev.filter(x=>x.id!==id);S.ms=S.ms.filter(x=>x.id!==id);draw()});
+async function copy(t,ok){if(window.A3){A3.copy(t);say(ok);return}try{await navigator.clipboard.writeText(t);say(ok)}catch(e){ask('Copia este texto',`<textarea rows="8" style="width:100%">${esc(t)}</textarea>`,()=>{},'Cerrar')}}
+$('csv').addEventListener('click',()=>{
+  const r=[['N°','Tipo','Descripción','X (m)','Y (m)','Z (m)'],...[...S.ev].sort((a,b)=>a.n-b.n).map(e=>[e.n,e.tipo,e.desc,...e.p.map(v=>(v*S.scale).toFixed(2))])];
+  S.ms.forEach(q=>{if(q.kind==='dist')r.push(['','Distancia',fmt(V(q.a).distanceTo(V(q.b))),'','',''] );else{const t=traj(q);r.push(['','Trayectoria','Elev. '+t.el+'° / Azimut '+t.az+'° / Largo '+t.len,'','',''])}});
+  copy(r.map(x=>x.map(v=>'"'+String(v).replace(/"/g,'""')+'"').join(';')).join('\n'),'Planilla copiada. Pégala en Excel o en la cartilla.')});
+$('json').addEventListener('click',()=>copy(JSON.stringify(S,null,1),'Proyecto copiado.'));
+$('clear').addEventListener('click',()=>ask('¿Borrar todo?','<p>Se eliminarán todas las evidencias y mediciones de esta escena.</p>',()=>{S.ev=[];S.ms=[];undo=[];draw();say('Escena limpia.')},'Borrar'));
+
+// ================= FOTOS Y VIDEO =================
+const VIEWS={v3d:'main',vfoto:'photo',vreg:'reg'};
+for(const k in VIEWS)$(k).addEventListener('click',()=>showView(k));
+function showView(k){for(const j in VIEWS){const el=j==='v3d'?document.querySelector('main'):$(VIEWS[j]);el.hidden=j!==k;$(j).setAttribute('aria-pressed',j===k)}
+  document.body.classList.toggle('foto',k!=='v3d');if(k==='vfoto')presize();if(k==='vreg')renderReg()}
+const NATIVE=!!window.A3;
+const pc=$('pc'),px=pc.getContext('2d'),pw=$('pwrap'),vid=$('vid');
+const PM=[['ref','Referencia','Toca los dos extremos de algo de medida conocida (testigo métrico, huincha, baldosa).'],['rect','Rectificar plano','Toca las 4 esquinas de un rectángulo conocido en el piso o muro, siguiendo el contorno.'],['med','Medir','Toca dos puntos para medir. Es válido solo sobre el mismo plano de la referencia.']];
+let P=[],cur=null,pm='ref',pp=[],vw={s:1,x:0,y:0},pid=0,dpr=1;const ptrs=new Map();let pd=null,pinch=null;
+$('ptools').innerHTML=PM.map(([k,l])=>`<button type="button" data-p="${k}">${l}</button>`).join('');
+$('ptools').addEventListener('click',e=>{const b=e.target.closest('button');if(b)setPm(b.dataset.p)});
+function psay(t){$('pmsg').textContent=t;clearTimeout(psay.t);psay.t=setTimeout(()=>$('pmsg').textContent='',4000)}
+function setPm(k){pm=k;pp=[];for(const b of $('ptools').children)b.setAttribute('aria-pressed',b.dataset.p===k);
+  $('phint').textContent=cur?PM.find(x=>x[0]===k)[2]:'Toma una foto o graba un video del sitio para empezar.';pdraw()}
+function presize(){dpr=Math.min(devicePixelRatio,2);const r=pw.getBoundingClientRect();if(!r.width)return;pc.width=r.width*dpr;pc.height=r.height*dpr;pc.style.width=r.width+'px';pc.style.height=r.height+'px';if(cur)pfit();pdraw()}
+new ResizeObserver(presize).observe(pw);
+function pfit(){const s=Math.min(pc.width/cur.w,pc.height/cur.h)*.94;vw={s,x:(pc.width-cur.w*s)/2,y:(pc.height-cur.h*s)/2}}
+const toImg=e=>{const r=pc.getBoundingClientRect();return[((e.clientX-r.left)*dpr-vw.x)/vw.s,((e.clientY-r.top)*dpr-vw.y)/vw.s]};
+const toScr=p=>[p[0]*vw.s+vw.x,p[1]*vw.s+vw.y];
+const dd=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
+// homografía imagen -> plano (m)
+function homog(src,dst){const A=[],B=[];for(let i=0;i<4;i++){const[x,y]=src[i],[u,v]=dst[i];A.push([x,y,1,0,0,0,-u*x,-u*y]);B.push(u);A.push([0,0,0,x,y,1,-v*x,-v*y]);B.push(v)}
+  for(let c=0;c<8;c++){let p=c;for(let r=c+1;r<8;r++)if(Math.abs(A[r][c])>Math.abs(A[p][c]))p=r;[A[c],A[p]]=[A[p],A[c]];[B[c],B[p]]=[B[p],B[c]];
+    if(Math.abs(A[c][c])<1e-12)return null;for(let r=0;r<8;r++){if(r===c)continue;const f=A[r][c]/A[c][c];for(let k=c;k<8;k++)A[r][k]-=f*A[c][k];B[r]-=f*B[c]}}
+  return B.map((b,i)=>b/A[i][i])}
+const hm=(h,[x,y])=>{const w=h[6]*x+h[7]*y+1;return[(h[0]*x+h[1]*y+h[2])/w,(h[3]*x+h[4]*y+h[5])/w]};
+function meas(a,b){if(cur.rect)return dd(hm(cur.rect.M,a),hm(cur.rect.M,b));if(cur.ref)return dd(a,b)/dd(cur.ref.a,cur.ref.b)*cur.ref.len;return null}
+const mfmt=v=>v==null?'sin escala':v<1?(v*100).toFixed(1)+' cm':v.toFixed(2)+' m';
+
+function addPhoto(img,name,src,meta){const it={id:++pid,name,img,src,meta,w:img.naturalWidth||img.width,h:img.naturalHeight||img.height,ref:null,rect:null,ms:[]};P.push(it);select(it);psay(name+' lista para medir.')}
+function select(it){cur=it;pfit();setPm(it.rect||it.ref?'med':'rect');ppanel()}
+function loadFiles(fs){for(const f of fs){const url=URL.createObjectURL(f);
+  if(f.type.startsWith('video')){hashImport(f).then(m=>vid.dataset.meta=JSON.stringify(m));vid.src=url;$('vbox').hidden=false;$('phint').textContent='Pausa el video en el cuadro que quieras y toca Capturar.';presize()}
+  else{const img=new Image();img.onerror=()=>psay('No se pudo abrir '+f.name+'.');
+    hashImport(f).then(meta=>{img.onload=()=>addPhoto(img,f.name||'Foto',url,meta);img.src=url})}}}
+for(const id of['pcam','vcam','pgal'])$(id).addEventListener('change',e=>{loadFiles([...e.target.files]);e.target.value=''});
+$('grab').addEventListener('click',()=>{if(!vid.videoWidth)return psay('El video aún no carga.');const c=document.createElement('canvas');c.width=vid.videoWidth;c.height=vid.videoHeight;c.getContext('2d').drawImage(vid,0,0);
+  const src=c.toDataURL('image/jpeg',.92),img=new Image();let vm=null;try{vm=JSON.parse(vid.dataset.meta||'null')}catch(e){}
+  img.onload=()=>addPhoto(img,(vm?vm.name+' · ':'')+'cuadro '+vid.currentTime.toFixed(1)+' s',src,vm);img.src=src});
+$('vclose').addEventListener('click',()=>{vid.pause();vid.removeAttribute('src');vid.load();$('vbox').hidden=true;presize()});
+
+function label(t,x,y,bg){px.font=`600 ${14*dpr}px "Space Grotesk",sans-serif`;const w=px.measureText(t).width+12*dpr,h=22*dpr;px.fillStyle=bg;px.beginPath();px.roundRect(x-w/2,y-h-6*dpr,w,h,6*dpr);px.fill();px.fillStyle=bg==='#f5c400'?'#10131a':'#fff';px.textAlign='center';px.textBaseline='middle';px.fillText(t,x,y-h/2-6*dpr)}
+function seg(a,b,col,t){const A=toScr(a),B=toScr(b);px.strokeStyle=col;px.lineWidth=2.5*dpr;px.beginPath();px.moveTo(...A);px.lineTo(...B);px.stroke();for(const q of[A,B]){px.fillStyle=col;px.beginPath();px.arc(q[0],q[1],4*dpr,0,7);px.fill()}if(t)label(t,(A[0]+B[0])/2,(A[1]+B[1])/2,col)}
+function pdraw(){px.setTransform(1,0,0,1,0,0);px.fillStyle='#1c2130';px.fillRect(0,0,pc.width,pc.height);if(!cur)return;
+  px.drawImage(cur.img,vw.x,vw.y,cur.w*vw.s,cur.h*vw.s);
+  if(cur.rect){const q=cur.rect.pts.map(toScr);px.strokeStyle='#5ee0ff';px.lineWidth=2.5*dpr;px.fillStyle='rgba(94,224,255,.15)';px.beginPath();q.forEach((p,i)=>i?px.lineTo(...p):px.moveTo(...p));px.closePath();px.fill();px.stroke();label(cur.rect.W+' × '+cur.rect.H+' m',q[0][0],q[0][1],'#0b6f8a')}
+  if(cur.ref)seg(cur.ref.a,cur.ref.b,'#f5c400','REF '+mfmt(cur.ref.len));
+  cur.ms.forEach((m,i)=>seg(m.a,m.b,'#d6262b',(i+1)+') '+mfmt(meas(m.a,m.b))));
+  pp.forEach((p,i)=>{const s=toScr(p);px.fillStyle='#f5c400';px.beginPath();px.arc(s[0],s[1],6*dpr,0,7);px.fill();px.fillStyle='#10131a';px.font=`600 ${11*dpr}px Inter`;px.textAlign='center';px.textBaseline='middle';px.fillText(i+1,s[0],s[1])});
+  if(pm==='rect'&&pp.length>1){px.strokeStyle='#5ee0ff';px.lineWidth=2*dpr;px.beginPath();pp.map(toScr).forEach((p,i)=>i?px.lineTo(...p):px.moveTo(...p));px.stroke()}}
+function ppanel(){
+  const sh=cur?.meta?.sha256?`<small style="display:block;margin-top:6px;overflow-wrap:anywhere">SHA-256 ${cur.meta.origen==='a3Des'?'(captura a3Des)':'(al importar)'}: ${cur.meta.sha256.slice(0,16)}…</small>`:'';
+  $('pcal').innerHTML=(!cur?'<b>Sin imagen</b>Toma una foto o captura un cuadro de video.':cur.rect?`<b>Plano rectificado</b>Rectángulo de ${cur.rect.W} × ${cur.rect.H} m. Se corrige la perspectiva en todo ese plano.`:cur.ref?`<b>Referencia ${mfmt(cur.ref.len)}</b>Precisa solo si la foto es perpendicular y lo medido está en el mismo plano.`:'<b>Sin calibrar</b>Usa Rectificar plano (recomendado) o Referencia.')+sh;
+  const ms=cur?cur.ms:[];$('pcount').textContent=ms.length;
+  $('plist').innerHTML=ms.length?ms.map((m,i)=>`<li><span class="num t">${i+1}</span><div><p><b>${mfmt(meas(m.a,m.b))}</b></p><small>${cur.rect?'Sobre plano rectificado':cur.ref?'Con referencia simple':'Sin escala'}</small></div><div class="row"><button data-pd="${i}" type="button" aria-label="Eliminar">✕</button></div></li>`).join(''):'<p class="empty">Sin mediciones en esta imagen.</p>';
+  $('tcount').textContent=P.length;
+  $('thumbs').innerHTML=P.map(p=>`<button type="button" data-ph="${p.id}" aria-pressed="${p===cur}" aria-label="${esc(p.name)}"><img alt="" src="${esc(p.src)}"></button>`).join('')||'<p class="empty">Aún no hay fotos.</p>'}
+$('plist').addEventListener('click',e=>{const b=e.target.closest('[data-pd]');if(b){cur.ms.splice(+b.dataset.pd,1);pdraw();ppanel()}});
+$('thumbs').addEventListener('click',e=>{const b=e.target.closest('[data-ph]');if(b)select(P.find(p=>p.id===+b.dataset.ph))});
+function tapP(e){if(!cur)return;pp.push(toImg(e));
+  if(pm==='ref'&&pp.length===2){const[a,b]=pp;ask('Medida de referencia',`<label>Largo real entre los dos puntos (metros)<input id="pr" type="number" step="0.001" min="0.001" inputmode="decimal" placeholder="ej. 0.30"></label>`,()=>{const l=parseFloat($('pr').value);if(!(l>0))return false;cur.ref={a,b,len:l};setPm('med');ppanel()});pp=[]}
+  else if(pm==='rect'&&pp.length===4){const pts=pp.slice();ask('Rectángulo conocido',`<label>Ancho: lado entre punto 1 y 2 (metros)<input id="rw" type="number" step="0.001" min="0.001" inputmode="decimal" value="0.216"></label><label>Alto: lado entre punto 2 y 3 (metros)<input id="rh" type="number" step="0.001" min="0.001" inputmode="decimal" value="0.279"></label><p class="note">Valores por defecto: hoja carta.</p>`,()=>{
+      const W=parseFloat($('rw').value),H=parseFloat($('rh').value);if(!(W>0&&H>0))return false;const M=homog(pts,[[0,0],[W,0],[W,H],[0,H]]);if(!M){psay('Los puntos no forman un rectángulo válido.');return}
+      cur.rect={pts,W,H,M};setPm('med');ppanel();psay('Plano rectificado.')});pp=[]}
+  else if(pm==='med'&&pp.length===2){cur.ms.push({a:pp[0],b:pp[1]});pp=[];ppanel()}
+  pdraw()}
+pc.addEventListener('pointerdown',e=>{pc.setPointerCapture(e.pointerId);ptrs.set(e.pointerId,[e.clientX,e.clientY]);
+  if(ptrs.size===1)pd={x:e.clientX,y:e.clientY,vx:vw.x,vy:vw.y,mv:false};
+  if(ptrs.size===2){const[a,b]=[...ptrs.values()];const r=pc.getBoundingClientRect();pinch={d:dd(a,b),s:vw.s,vx:vw.x,vy:vw.y,mx:((a[0]+b[0])/2-r.left)*dpr,my:((a[1]+b[1])/2-r.top)*dpr};pd=null}});
+pc.addEventListener('pointermove',e=>{if(!ptrs.has(e.pointerId))return;ptrs.set(e.pointerId,[e.clientX,e.clientY]);
+  if(pinch&&ptrs.size===2){const[a,b]=[...ptrs.values()],k=dd(a,b)/pinch.d;vw.s=pinch.s*k;vw.x=pinch.mx-(pinch.mx-pinch.vx)*k;vw.y=pinch.my-(pinch.my-pinch.vy)*k;pdraw()}
+  else if(pd){const dx=e.clientX-pd.x,dy=e.clientY-pd.y;if(Math.hypot(dx,dy)>6)pd.mv=true;if(pd.mv){vw.x=pd.vx+dx*dpr;vw.y=pd.vy+dy*dpr;pdraw()}}});
+function pup(e){if(pd&&!pd.mv&&ptrs.size===1)tapP(e);ptrs.delete(e.pointerId);if(ptrs.size<2)pinch=null;if(!ptrs.size)pd=null}
+pc.addEventListener('pointerup',pup);pc.addEventListener('pointercancel',e=>{ptrs.delete(e.pointerId);pd=pinch=null});
+function zoomBy(k){if(!cur)return;const mx=pc.width/2,my=pc.height/2;vw.x=mx-(mx-vw.x)*k;vw.y=my-(my-vw.y)*k;vw.s*=k;pdraw()}
+$('zin').addEventListener('click',()=>zoomBy(1.4));$('zout').addEventListener('click',()=>zoomBy(1/1.4));$('zfit').addEventListener('click',()=>{if(cur){pfit();pdraw()}});
+pc.addEventListener('wheel',e=>{e.preventDefault();zoomBy(e.deltaY<0?1.15:1/1.15)},{passive:false});
+$('pundo').addEventListener('click',()=>{if(pp.length)pp.pop();else if(cur?.ms.length)cur.ms.pop();else return psay('Nada que deshacer.');pdraw();ppanel()});
+$('pclr').addEventListener('click',()=>{if(!cur)return;cur.ref=cur.rect=null;setPm('rect');ppanel()});
+$('pcopy').addEventListener('click',()=>{const keep=cur;const t=P.filter(p=>p.ms.length).map(p=>p.name+' ('+(p.rect?'plano rectificado '+p.rect.W+'×'+p.rect.H+' m':p.ref?'referencia '+mfmt(p.ref.len):'sin escala')+')\n'+p.ms.map((m,i)=>'  '+(i+1)+') '+mfmt((cur=p,meas(m.a,m.b)))).join('\n')).join('\n\n');
+  cur=keep;copy(t||'Sin mediciones.','Medidas copiadas.');psay('Medidas copiadas.')});
+setPm('rect');ppanel();
+
+// ================= REGISTRO / CADENA DE CUSTODIA =================
+let IMP=[];try{IMP=JSON.parse(localStorage.getItem('a3des:imp')||'[]')}catch(e){}
+const urls={};
+function rsay(t){$('rmsg').textContent=t;if(NATIVE)A3.toast(t)}
+async function hashImport(f){let h='';try{const b=await f.arrayBuffer();const d=await crypto.subtle.digest('SHA-256',b);h=[...new Uint8Array(d)].map(x=>x.toString(16).padStart(2,'0')).join('')}catch(e){}
+  const now=new Date();const m={id:'imp_'+now.getTime()+'_'+Math.random().toString(36).slice(2,6),name:f.name,kind:f.type.startsWith('video')?'video':'photo',origen:'importado',sha256:h,size:f.size,time:localISO(now),fileTime:f.lastModified?localISO(new Date(f.lastModified)):''};
+  urls[m.id]=URL.createObjectURL(f);IMP.unshift(m);try{localStorage.setItem('a3des:imp',JSON.stringify(IMP))}catch(e){}return m}
+function localISO(d){const z=-d.getTimezoneOffset(),p=n=>String(Math.abs(n)).padStart(2,'0');return d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate())+'T'+p(d.getHours())+':'+p(d.getMinutes())+':'+p(d.getSeconds())+(z>=0?'+':'-')+p(Math.floor(Math.abs(z)/60))+':'+p(Math.abs(z)%60)}
+function allReg(){let nat=[];if(NATIVE){try{nat=JSON.parse(A3.list())}catch(e){}}return[...nat,...IMP].sort((a,b)=>(b.time||'').localeCompare(a.time||''))}
+const fdate=t=>{if(!t)return'';const d=new Date(t);return isNaN(d)?t:d.toLocaleString('es-CL',{dateStyle:'medium',timeStyle:'medium'})};
+function renderCaps(){let h;
+  if(!NATIVE)h='<b>Modo navegador</b>Estás usando a3Des fuera de la app Android: la cámara forense con huella en el momento de captura y la realidad aumentada solo funcionan en la app.';
+  else{let i={};try{i=JSON.parse(A3.info())}catch(e){}
+    const ar=i.arcore||'',ok=ar.startsWith('SUPPORTED'),chk=ar.startsWith('UNKNOWN');if(chk)setTimeout(renderCaps,1500);
+    const L=[[true,'Cámara forense con huella SHA-256, GPS y fecha'],[true,'Medición en fotos con rectificación de perspectiva'],[true,'Visor 3D y exportación'],[ok,'Medición AR en vivo (llega en v0.3)'],[ok,'Grabación con posiciones ARCore para 3D a escala (v0.4)'],[null,'Escaneo con sensor de profundidad: se comprueba en v0.3']];
+    h=`<b>${esc(i.model||'Equipo')} · Android ${esc(i.android||'')}</b>ARCore: ${chk?'comprobando…':ok?'disponible':ar==='UNSUPPORTED_DEVICE_NOT_CAPABLE'?'no compatible':esc(ar)}<ul class="tier">${L.map(([v,t])=>`<li><i class="${v?'si':'no'}">${v?'✓':v===null?'?':'–'}</i>${t}</li>`).join('')}</ul>`}
+  $('caps').innerHTML=h}
+function renderReg(){renderCaps();const R=allReg();$('rcount').textContent=R.length+' archivos';
+  $('rlist').innerHTML=R.length?R.map(r=>{const u=r.url||urls[r.id]||'';const gps=r.lat!=null?`${(+r.lat).toFixed(6)}, ${(+r.lon).toFixed(6)}${r.acc!=null?' (±'+Math.round(r.acc)+' m)':''}`:'Sin GPS';
+    return `<article class="rc"><div class="th">${r.kind==='photo'&&u?`<img alt="" src="${esc(u)}" loading="lazy">`:r.kind==='video'?'VIDEO':'—'}</div><div class="bd">
+    <h3>${esc(r.name)}</h3><p><span class="badge ${r.origen==='a3Des'?'':'imp'}">${r.origen==='a3Des'?'Capturada en a3Des':'Importada'}</span></p>
+    <p>${esc(fdate(r.time))}${r.origen!=='a3Des'&&r.fileTime?' · archivo del '+esc(fdate(r.fileTime)):''}</p>
+    <p>${r.lat!=null?`<a href="https://maps.google.com/?q=${+r.lat},${+r.lon}">${gps}</a>`:gps}${r.device?' · '+esc(r.device):''}</p>
+    <code>SHA-256 ${esc(r.sha256||'no disponible')}</code>
+    <p class="ver" id="v_${esc(r.id)}"></p>
+    <div class="row">${r.origen==='a3Des'?`<button type="button" data-rv="${esc(r.id)}">Verificar</button><button type="button" data-rs="${esc(r.id)}">Compartir</button>`:''}${u?`<button type="button" data-rm="${esc(r.id)}">${r.kind==='video'?'Ver y medir':'Medir'}</button>`:''}</div></div></article>`}).join(''):'<p class="empty">Aún no hay capturas. Toma una foto o graba un video.</p>'}
+$('rlist').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const R=allReg();
+  const r=R.find(x=>x.id===(b.dataset.rv||b.dataset.rs||b.dataset.rm));if(!r)return;
+  if(b.dataset.rv){const h=A3.verify(r.name),v=$('v_'+r.id);if(h&&h===r.sha256){v.className='ver ok';v.textContent='Íntegro: la huella coincide con la de la captura.'}else{v.className='ver bad';v.textContent=h?'ALERTA: la huella no coincide. El archivo fue modificado.':'No se encontró el archivo.'}}
+  if(b.dataset.rs)A3.share(r.name);
+  if(b.dataset.rm)openForMeasure(r)});
+function openForMeasure(r){const u=r.url||urls[r.id];if(!u)return;showView('vfoto');
+  if(r.kind==='video'){vid.src=u;vid.dataset.meta=JSON.stringify(r);$('vbox').hidden=false;presize();$('phint').textContent='Pausa el video en el cuadro que quieras y toca Capturar.';return}
+  const ex=P.find(p=>p.meta&&p.meta.id===r.id);if(ex)return select(ex);
+  const img=new Image();img.onload=()=>addPhoto(img,r.name,u,r);img.src=u}
+window.a3OnCapture=(r,err)=>{if(!r){const t=err||'Captura cancelada.';psay(t);rsay(t);return}
+  rsay('Captura guardada · huella '+r.sha256.slice(0,12)+'…');if(!$('reg').hidden)renderReg();else openForMeasure(r)};
+function nativeCap(kind){return e=>{if(NATIVE){e.preventDefault();A3.capture(kind)}}}
+document.querySelector('label[for=pcam]').addEventListener('click',nativeCap('photo'));
+document.querySelector('label[for=vcam]').addEventListener('click',nativeCap('video'));
+$('rphoto').addEventListener('click',()=>NATIVE?A3.capture('photo'):$('pcam').click());
+$('rvideo').addEventListener('click',()=>NATIVE?A3.capture('video'):$('vcam').click());
+$('rcsv').addEventListener('click',()=>{const R=allReg();
+  const rows=[['Archivo','Tipo','Origen','Fecha y hora','Latitud','Longitud','Precisión (m)','Dispositivo','SHA-256'],...R.map(r=>[r.name,r.kind==='video'?'Video':'Foto',r.origen==='a3Des'?'Capturada en a3Des':'Importada',r.time,r.lat??'',r.lon??'',r.acc!=null?Math.round(r.acc):'',r.device||'',r.sha256])];
+  const csv='\ufeff'+rows.map(x=>x.map(v=>'"'+String(v).replace(/"/g,'""')+'"').join(';')).join('\r\n');
+  if(NATIVE){const d=new Date(),p=n=>String(n).padStart(2,'0');const name=`registro_a3des_${d.getFullYear()}${p(d.getMonth()+1)}${p(d.getDate())}_${p(d.getHours())}${p(d.getMinutes())}.csv`;
+    const b64=btoa(unescape(encodeURIComponent(csv)));const path=A3.saveFile(name,'text/csv',b64);rsay(path?'Guardado en '+path:'No se pudo guardar el archivo.')}
+  else copy(csv,'Registro copiado.')});
+renderCaps();
+
+window.claude?.hot?.snapshot?.(()=>S.sceneId==='demo'?S:{});
+loadDemo();
+}
+</script>
+</body>
+</html>
