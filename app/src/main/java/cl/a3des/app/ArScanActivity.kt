@@ -2,6 +2,7 @@ package cl.a3des.app
 
 import android.app.Activity
 import android.content.Intent
+import android.graphics.BitmapFactory
 import android.graphics.Color
 import android.graphics.ImageFormat
 import android.graphics.Rect
@@ -243,6 +244,60 @@ class ArScanActivity : ComponentActivity(), GLSurfaceView.Renderer {
         return md.digest().joinToString("") { "%02x".format(it) }
     }
 
+    /** Colorea cada punto 3D con la foto más frontal en que aparece y lo escribe como Gaussian splat. */
+    private fun previewSplat(out: File): Int {
+        val k = intr ?: return 0
+        val pts = points.values.toList()
+        if (pts.isEmpty()) return 0
+        val fx = k.getDouble("fx"); val fy = k.getDouble("fy"); val cx = k.getDouble("cx"); val cy = k.getDouble("cy")
+        val W = k.getInt("width"); val H = k.getInt("height")
+        val col = FloatArray(pts.size * 3); val best = FloatArray(pts.size) { Float.MAX_VALUE }
+        val step = maxOf(1, frames.length() / 60)
+        val ds = 4
+        var i = 0
+        while (i < frames.length()) {
+            val fr = frames.getJSONObject(i); i += step
+            val f = File(dir, fr.getString("file")); if (!f.exists()) continue
+            val bmp = BitmapFactory.decodeFile(f.path, BitmapFactory.Options().apply { inSampleSize = ds }) ?: continue
+            val qx = fr.getDouble("qx"); val qy = fr.getDouble("qy"); val qz = fr.getDouble("qz"); val qw = fr.getDouble("qw")
+            // R (cámara→mundo) de la pose ARCore
+            val r00 = 1 - 2 * (qy * qy + qz * qz); val r01 = 2 * (qx * qy - qz * qw); val r02 = 2 * (qx * qz + qy * qw)
+            val r10 = 2 * (qx * qy + qz * qw); val r11 = 1 - 2 * (qx * qx + qz * qz); val r12 = 2 * (qy * qz - qx * qw)
+            val r20 = 2 * (qx * qz - qy * qw); val r21 = 2 * (qy * qz + qx * qw); val r22 = 1 - 2 * (qx * qx + qy * qy)
+            val tx = fr.getDouble("tx"); val ty = fr.getDouble("ty"); val tz = fr.getDouble("tz")
+            for ((j, p) in pts.withIndex()) {
+                val dx = p[0] - tx; val dy = p[1] - ty; val dz = p[2] - tz
+                // mundo→cámara (OpenGL) = Rᵀ·d ; luego OpenGL→OpenCV invierte Y y Z
+                val xg = r00 * dx + r10 * dy + r20 * dz; val yg = r01 * dx + r11 * dy + r21 * dz; val zg = r02 * dx + r12 * dy + r22 * dz
+                val z = -zg; if (z < 0.15) continue
+                val u = fx * xg / z + cx; val v = fy * (-yg) / z + cy
+                if (u < 0 || v < 0 || u >= W || v >= H) continue
+                val off = (kotlin.math.abs(u - cx) / W + kotlin.math.abs(v - cy) / H + z * 0.15).toFloat()
+                if (off < best[j]) {
+                    best[j] = off
+                    val c = bmp.getPixel(minOf(bmp.width - 1, (u / ds).toInt()), minOf(bmp.height - 1, (v / ds).toInt()))
+                    col[j * 3] = Color.red(c) / 255f; col[j * 3 + 1] = Color.green(c) / 255f; col[j * 3 + 2] = Color.blue(c) / 255f
+                }
+            }
+            bmp.recycle()
+        }
+        val keep = pts.indices.filter { best[it] < Float.MAX_VALUE }
+        if (keep.isEmpty()) return 0
+        val props = listOf("x", "y", "z", "nx", "ny", "nz", "f_dc_0", "f_dc_1", "f_dc_2", "opacity", "scale_0", "scale_1", "scale_2", "rot_0", "rot_1", "rot_2", "rot_3")
+        val head = "ply\nformat binary_little_endian 1.0\nelement vertex ${keep.size}\n" + props.joinToString("") { "property float $it\n" } + "end_header\n"
+        val bb = java.nio.ByteBuffer.allocate(keep.size * 17 * 4).order(java.nio.ByteOrder.LITTLE_ENDIAN)
+        val c0 = 0.28209479f; val sc = kotlin.math.ln(0.02f)
+        for (j in keep) {
+            val p = pts[j]
+            bb.putFloat(p[0]); bb.putFloat(p[1]); bb.putFloat(p[2]); bb.putFloat(0f); bb.putFloat(0f); bb.putFloat(0f)
+            for (c in 0..2) bb.putFloat((col[j * 3 + c] - 0.5f) / c0)
+            bb.putFloat(2.2f); bb.putFloat(sc); bb.putFloat(sc); bb.putFloat(sc)
+            bb.putFloat(1f); bb.putFloat(0f); bb.putFloat(0f); bb.putFloat(0f)
+        }
+        FileOutputStream(out).use { it.write(head.toByteArray()); it.write(bb.array()) }
+        return keep.size
+    }
+
     private fun finishScan() {
         if (finishing) return
         if (n < 8) { toast("Faltan fotos: recorre el sitio hasta tener al menos 8."); return }
@@ -262,6 +317,10 @@ class ArScanActivity : ComponentActivity(), GLSurfaceView.Renderer {
                     wr.write("ply\nformat ascii 1.0\nelement vertex ${points.size}\nproperty float x\nproperty float y\nproperty float z\nend_header\n")
                     for (p in points.values) wr.write(String.format(Locale.US, "%.4f %.4f %.4f\n", p[0], p[1], p[2]))
                 }
+                // vista previa 3D inmediata: puntos de ARCore coloreados con las fotos
+                setStatus("Generando la vista previa 3D…")
+                val prev = File(dir, "preview_a3des.ply")
+                val nPrev = previewSplat(prev)
                 // manifiesto de huellas
                 val man = JSONObject()
                 dir.walkTopDown().filter { it.isFile && it.name != "manifest.json" }.sortedBy { it.path }.forEach { man.put(it.relativeTo(dir).path, sha256(it)) }
@@ -275,8 +334,9 @@ class ArScanActivity : ComponentActivity(), GLSurfaceView.Renderer {
                         zos.putNextEntry(ZipEntry(f.relativeTo(dir).path)); FileInputStream(f).use { it.copyTo(zos) }; zos.closeEntry()
                     }
                 }
+                if (nPrev > 0) prev.copyTo(File(capDir, zipName.removeSuffix(".zip") + "_preview_a3des.ply"), true)
                 dir.deleteRecursively()
-                val res = Intent().putExtra("file", zipName).putExtra("frames", n).putExtra("points", points.size)
+                val res = Intent().putExtra("file", zipName).putExtra("preview", if (nPrev > 0) zipName.removeSuffix(".zip") + "_preview_a3des.ply" else "").putExtra("frames", n).putExtra("points", points.size)
                 runOnUiThread { setResult(Activity.RESULT_OK, res); finish() }
             } catch (e: Exception) {
                 finishing = false; toast("Error al sellar: ${e.message}")

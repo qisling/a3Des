@@ -80,6 +80,7 @@ class MainActivity : ComponentActivity() {
         if (r.resultCode != RESULT_OK || name == null) { js("window.a3OnCapture&&a3OnCapture(null,'Escaneo cancelado')"); return@registerForActivityResult }
         val ex = pendingExtra
         ex.put("frames", r.data?.getIntExtra("frames", 0) ?: 0).put("puntos", r.data?.getIntExtra("points", 0) ?: 0)
+        r.data?.getStringExtra("preview")?.takeIf { it.isNotEmpty() }?.let { ex.put("preview", "$host/files/$it") }
         finalizeCapture(File(capDir, name), "scan", ex)
     }
     private val pickFiles = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
