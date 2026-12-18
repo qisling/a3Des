@@ -94,6 +94,21 @@ class MainActivity : FragmentActivity() {
     }
 
     private val takePic = registerForActivityResult(ActivityResultContracts.TakePicture()) { onCaptured(it) }
+    /** Cámara integrada (CameraX): no sale de la app, puede devolver varias fotos o videos. */
+    private val camLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
+        val files = r.data?.getStringArrayListExtra("files") ?: arrayListOf()
+        val err = r.data?.getStringExtra("error")
+        if (files.isEmpty()) {
+            if (err != null) systemCapture(pendingKind)  // respaldo: cámara del sistema
+            else js("window.a3OnCapture&&a3OnCapture(null)")
+            return@registerForActivityResult
+        }
+        val base = pendingExtra.toString()
+        for (n in files) {
+            val f = File(capDir, n)
+            if (f.exists() && f.length() > 0) finalizeCapture(f, if (n.endsWith(".mp4")) "video" else "photo", JSONObject(base))
+        }
+    }
     private val takeVid = registerForActivityResult(ActivityResultContracts.CaptureVideo()) { onCaptured(it) }
     private val arLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
         val name = r.data?.getStringExtra("file")
@@ -122,8 +137,19 @@ class MainActivity : FragmentActivity() {
     }
 
     @SuppressLint("SetJavaScriptEnabled")
+    override fun onSaveInstanceState(out: Bundle) {
+        super.onSaveInstanceState(out)
+        out.putString("pendingExtra", pendingExtra.toString()); out.putString("pendingKind", pendingKind)
+        pendingFile?.let { out.putString("pendingFile", it.name) }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        savedInstanceState?.let { b ->
+            try { pendingExtra = JSONObject(b.getString("pendingExtra") ?: "{}") } catch (_: Exception) { }
+            pendingKind = b.getString("pendingKind") ?: ""
+            b.getString("pendingFile")?.let { pendingFile = File(File(filesDir, "captures"), it) }
+        }
         WebView.setWebContentsDebuggingEnabled(Sec.debug(this))
         Sec.applyWindow(this)
         loader = WebViewAssetLoader.Builder()
@@ -202,6 +228,16 @@ class MainActivity : FragmentActivity() {
 
     private fun capture(kind: String, extra: String) {
         pendingExtra = try { JSONObject(extra) } catch (e: Exception) { JSONObject() }
+        pendingKind = kind
+        ensurePerms(arrayOf(Manifest.permission.CAMERA)) {
+            internalNav = true
+            try { camLauncher.launch(Intent(this, CameraActivity::class.java).putExtra("kind", kind)) }
+            catch (e: Exception) { systemCapture(kind) }
+        }
+    }
+
+    /** Respaldo: cámara del sistema (puede cerrar a3Des en equipos con poca memoria). */
+    private fun systemCapture(kind: String) {
         ensurePerms(arrayOf(Manifest.permission.CAMERA)) {
             val stamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date())
             val f = File(capDir, "a3des_${stamp}" + if (kind == "video") ".mp4" else ".jpg")

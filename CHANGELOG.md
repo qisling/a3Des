@@ -2,6 +2,10 @@
 
 Formato: versión · fecha · cambios. Ninguna versión cambia el formato de los datos sin migración: lo capturado con versiones anteriores sigue funcionando y verificándose.
 
+## 0.12.1 · 18-12-2026 · Cámara integrada
+- **Corrección:** al tomar fotos, la app abría la cámara del sistema y en equipos Huawei (EMUI) el sistema cerraba a3Des, perdiendo la foto. Ahora a3Des usa su **propia cámara** (CameraX): no sale de la app, permite **varias fotos o videos seguidos**, enfoque al tocar, zoom con pellizco, flash o linterna y video Full HD con audio (si se concede el permiso). Si la cámara integrada fallara, vuelve sola a la cámara del sistema.
+- La app guarda el contexto de la captura (caso, plano, evidencia) si el sistema la reinicia.
+
 ## 0.12 · 18-12-2026 · Instrumento externo, cámara externa y marcadores
 - **Medidas de control con instrumento externo** (Leica DISTO u otro): ingreso manual o importación de CSV (separador, coma decimal, columna y unidad detectados), vinculación a dos puntos del modelo con su diferencia, estadísticas de precisión (media, RMS y máximo), calibración de escala opcional, y registro en la bitácora, el informe y el JSON. Ver [docs/medidas-externas.md](docs/medidas-externas.md).
 - **Estación:** fotos de cámara externa (`--fotos`) registradas sin mover las poses de ARCore, con huella y EXIF; **marcadores AprilTag** (`--marcador-cm`, `--ajustar-escala`) para verificar la escala; exportación **E57**.
